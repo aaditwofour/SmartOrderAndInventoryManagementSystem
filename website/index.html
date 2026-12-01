@@ -70,6 +70,7 @@
             </div>
             <div class="catalog-toolbar">
                 <div class="category-filters" id="categoryFilters" aria-label="Filter products"></div>
+                <label class="offer-sort-label"><span>Sort sellers</span><select id="offerSort"><option value="recommended">Recommended</option><option value="price-asc">Price: Low to High</option><option value="price-desc">Price: High to Low</option><option value="availability">Availability</option></select></label>
                 <label class="search-box">
                     <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg>
                     <input type="search" id="productSearch" placeholder="Find something useful" autocomplete="off">
@@ -179,7 +180,7 @@
         <section class="admin-records-dashboard" aria-labelledby="adminRecordsTitle">
             <div class="admin-orders-heading"><div><p class="eyebrow">SALESFORCE WORKSPACE</p><h3 id="adminRecordsTitle">Customers, discounts &amp; invoices</h3></div><button class="button button-light" id="refreshAdminRecords" type="button">Load view</button></div>
             <div class="admin-record-controls">
-                <label class="form-field"><span>Workspace view</span><select id="adminRecordView"><option value="analytics">Sales analytics</option><option value="inventory">Inventory &amp; low stock</option><option value="customers">Customers</option><option value="partners">Partner discounts</option><option value="invoices">Invoices &amp; sync</option></select></label>
+                <label class="form-field"><span>Workspace view</span><select id="adminRecordView"><option value="analytics">Sales analytics</option><option value="inventory">Global inventory &amp; low stock</option><option value="partnerOffers">Partner offer inventory</option><option value="customers">Customers</option><option value="partners">Partner discounts</option><option value="invoices">Invoices &amp; sync</option></select></label>
                 <p class="form-error hidden" id="adminRecordsError" role="alert"></p>
             </div>
             <div class="admin-record-summary" id="adminRecordSummary" aria-live="polite"></div>
@@ -192,6 +193,18 @@
                 <label class="form-field"><span>Discount percent</span><input name="discountPercent" type="number" min="0.01" max="100" step="0.01" required value="50"></label>
                 <p class="form-error hidden span-two" id="partnerCreateError" role="alert"></p>
                 <div class="modal-actions span-two"><span></span><button class="button button-dark" type="submit" id="createPartnerButton">Create discount <span>↗</span></button></div>
+            </form>
+            <form id="partnerOfferForm" class="form-grid admin-partner-form hidden">
+                <p class="eyebrow span-two">PARTNER MARKETPLACE INVENTORY</p>
+                <label class="form-field span-two"><span>Edit an existing offer <small>or leave new offer selected</small></span><select id="adminOfferSelect" name="offerId"><option value="">New partner offer</option></select></label>
+                <label class="form-field"><span>Partner</span><select id="adminOfferPartner" name="partnerId" required></select></label>
+                <label class="form-field"><span>Product</span><select id="adminOfferProduct" name="productId" required></select></label>
+                <label class="form-field"><span>Selling price</span><input name="sellingPrice" type="number" min="0.01" step="0.01" required></label>
+                <label class="form-field"><span>Available stock</span><input name="availableStock" type="number" min="0" step="1" required></label>
+                <label class="form-field"><span>Partner SKU <small>optional</small></span><input name="partnerSku" maxlength="80"></label>
+                <label class="form-field"><span>Status</span><select name="active"><option value="true">Active</option><option value="false">Inactive</option></select></label>
+                <p class="form-error hidden span-two" id="partnerOfferError" role="alert"></p>
+                <div class="modal-actions span-two"><span></span><button class="button button-dark" type="submit" id="savePartnerOfferButton">Save partner offer <span>↗</span></button></div>
             </form>
         </section>
         <div class="admin-divider"></div>

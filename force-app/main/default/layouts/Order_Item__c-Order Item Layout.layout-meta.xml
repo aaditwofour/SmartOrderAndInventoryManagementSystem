@@ -8,11 +8,14 @@
         <layoutColumns>
             <layoutItems><behavior>Required</behavior><field>Sales_Order__c</field></layoutItems>
             <layoutItems><behavior>Edit</behavior><field>Product__c</field></layoutItems>
+            <layoutItems><behavior>Readonly</behavior><field>Partner__c</field></layoutItems>
+            <layoutItems><behavior>Readonly</behavior><field>Partner_Product__c</field></layoutItems>
             <layoutItems><behavior>Edit</behavior><field>Quantity__c</field></layoutItems>
         </layoutColumns>
         <layoutColumns>
             <layoutItems><behavior>Readonly</behavior><field>Name</field></layoutItems>
             <layoutItems><behavior>Readonly</behavior><field>Unit_Price__c</field></layoutItems>
+            <layoutItems><behavior>Readonly</behavior><field>Partner_Selling_Price__c</field></layoutItems>
             <layoutItems><behavior>Readonly</behavior><field>Line_Total__c</field></layoutItems>
             <layoutItems><behavior>Readonly</behavior><field>Discounted_Line_Total__c</field></layoutItems>
         </layoutColumns>

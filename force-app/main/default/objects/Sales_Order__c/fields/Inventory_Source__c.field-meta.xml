@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Inventory_Source__c</fullName>
+    <label>Inventory Source</label>
+    <valueSet>
+        <valueSetDefinition>
+            <sorted>false</sorted>
+            <value><fullName>Global_Product_Inventory</fullName><default>true</default><label>Global Product Inventory</label></value>
+            <value><fullName>Partner_Product_Offers</fullName><default>false</default><label>Partner Product Offers</label></value>
+        </valueSetDefinition>
+    </valueSet>
+    <type>Picklist</type>
+</CustomField>

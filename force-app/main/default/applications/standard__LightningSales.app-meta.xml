@@ -26,6 +26,7 @@
   <tabs>standard-Case</tabs>
   <tabs>standard-ProcessInstanceWorkitem</tabs>
   <tabs>Product__c</tabs>
+  <tabs>Partner_Product__c</tabs>
   <tabs>Order_Entry</tabs>
   <tabs>Inventory_Dashboard</tabs>
   <tabs>standard-Forecasting3</tabs>

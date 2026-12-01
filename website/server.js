@@ -334,7 +334,7 @@ function createStoreApp(options = {}) {
         const text = await response.text();
         const payload = text ? (() => { try { return JSON.parse(text); } catch { return text; } })() : null;
         if (!response.ok) {
-            const salesforceMessage = Array.isArray(payload) ? payload.map(item => item.message).filter(Boolean).join('; ') : payload?.message || payload?.error_description || response.statusText;
+            const salesforceMessage = Array.isArray(payload) ? payload.map(item => item.message).filter(Boolean).join('; ') : payload?.message || payload?.error || payload?.error_description || response.statusText;
             throw Object.assign(new Error(`Salesforce request failed (${response.status}): ${salesforceMessage}`), { statusCode: response.status >= 500 ? 502 : 400 });
         }
         return payload;
@@ -637,14 +637,19 @@ function createStoreApp(options = {}) {
         const cart = new Map();
         for (const item of body.cart) {
             const productId = String(item.productId || '');
+            const partnerProductId = String(item.partnerProductId || '');
             const quantity = Number(item.quantity);
-            if (!/^[A-Za-z0-9]{15,18}$/.test(productId) || !Number.isInteger(quantity) || quantity < 1 || quantity > 1000) {
+            if (!/^[A-Za-z0-9]{15,18}$/.test(productId)
+                || (partnerProductId && !/^[A-Za-z0-9]{15,18}$/.test(partnerProductId))
+                || !Number.isInteger(quantity) || quantity < 1 || quantity > 1000) {
                 throw Object.assign(new Error('Saved cart contains an invalid product or quantity.'), { statusCode: 400 });
             }
-            cart.set(productId, (cart.get(productId) || 0) + quantity);
+            const prior = cart.get(productId);
+            if (prior && prior.partnerProductId !== partnerProductId) throw Object.assign(new Error('Choose one seller for each product in the shopping bag.'), { statusCode: 400 });
+            cart.set(productId, { productId, partnerProductId, quantity: (prior?.quantity || 0) + quantity });
         }
         const record = await getCustomerProgressRecord(email);
-        const savedCart = [...cart.entries()].map(([productId, quantity]) => ({ productId, quantity }));
+        const savedCart = [...cart.values()];
         await salesforceRequest(`/services/data/v${API_VERSION}/sobjects/Customer__c/${record.Id}`, {
             method: 'PATCH',
             body: JSON.stringify({ Saved_Cart__c: JSON.stringify({ cart: savedCart, updatedAt: new Date().toISOString() }) })
@@ -662,7 +667,7 @@ function createStoreApp(options = {}) {
 
         const orders = await querySalesforce(
             `SELECT Id, Name, Order_Date__c, Order_Status__c, Approval_Status__c, Order_Total__c, Discount_Code__c, Discount_Percent__c,
-                (SELECT Id, Product__r.Name, Quantity__c, Unit_Price__c, Line_Total__c, Discounted_Line_Total__c
+                (SELECT Id, Product__r.Name, Partner__r.Name, Quantity__c, Unit_Price__c, Line_Total__c, Discounted_Line_Total__c
                  FROM Order_Items__r ORDER BY CreatedDate ASC)
              FROM Sales_Order__c
              WHERE Customer__c = '${customers[0].Id}'
@@ -681,6 +686,7 @@ function createStoreApp(options = {}) {
                 total: Number(order.Order_Total__c || 0),
                 items: (order.Order_Items__r?.records || []).map(item => ({
                     productName: item.Product__r?.Name || 'Product',
+                    partnerName: item.Partner__r?.Name || 'Legacy global inventory',
                     quantity: Number(item.Quantity__c || 0),
                     unitPrice: Number(item.Unit_Price__c || 0),
                     lineTotal: Number(item.Discounted_Line_Total__c ?? item.Line_Total__c ?? 0)
@@ -827,10 +833,11 @@ function createStoreApp(options = {}) {
         const code = String(requestedCode || '').trim().toUpperCase();
         if (!code) return { discountCode: null, partnerId: null, partnerName: null, discountPercent: 0 };
         const partners = await querySalesforce(
-            `SELECT Id, Name, Discount_Percent__c, Approval_Status__c FROM Partner__c WHERE Discount_Code__c = '${soqlLiteral(code)}' LIMIT 2`
+            `SELECT Id, Name, Active__c, Discount_Percent__c, Approval_Status__c FROM Partner__c WHERE Discount_Code__c = '${soqlLiteral(code)}' LIMIT 2`
         );
         if (partners.length !== 1) throw Object.assign(new Error('That partner discount code is invalid.'), { statusCode: 400 });
         const partner = partners[0];
+        if (partner.Active__c !== true) throw Object.assign(new Error('That partner discount code is inactive.'), { statusCode: 409 });
         const discountPercent = Number(partner.Discount_Percent__c || 0);
         if (partner.Approval_Status__c === 'Pending') {
             throw Object.assign(new Error('That partner discount code is waiting for approval. Please try again after the partner offer is approved.'), { statusCode: 409 });
@@ -844,7 +851,7 @@ function createStoreApp(options = {}) {
         if (partner.Approval_Status__c !== 'Approved' && partner.Approval_Status__c !== 'Not Required') {
             throw Object.assign(new Error('That partner discount code was not approved.'), { statusCode: 409 });
         }
-        const partnerIds = [...new Set(liveProducts.map(product => product.Partner__c).filter(Boolean))];
+        const partnerIds = [...new Set(liveProducts.map(product => product.Partner__c || product.partnerId).filter(Boolean))];
         if (partnerIds.length && (partnerIds.length !== 1 || partnerIds[0] !== partner.Id)) {
             throw Object.assign(new Error('The discount code does not apply to every product in this order.'), { statusCode: 400 });
         }
@@ -856,24 +863,73 @@ function createStoreApp(options = {}) {
         };
     }
 
+    function mergeMarketplaceItems(items) {
+        if (!Array.isArray(items) || items.length < 1 || items.length > 50) {
+            throw Object.assign(new Error('Add between 1 and 50 products to the order.'), { statusCode: 400 });
+        }
+        const merged = new Map();
+        for (const item of items) {
+            const productId = String(item?.productId || '');
+            const partnerProductId = String(item?.partnerProductId || '');
+            const quantity = Number(item?.quantity);
+            if (!/^[A-Za-z0-9]{15,18}$/.test(productId) || !/^[A-Za-z0-9]{15,18}$/.test(partnerProductId)
+                || !Number.isInteger(quantity) || quantity < 1 || quantity > 1000) {
+                throw Object.assign(new Error('Each order line needs a valid product, seller offer, and whole-number quantity.'), { statusCode: 400 });
+            }
+            const key = `${productId}:${partnerProductId}`;
+            const total = (merged.get(key)?.quantity || 0) + quantity;
+            if (total > 1000) throw Object.assign(new Error('Order line quantity cannot exceed 1,000.'), { statusCode: 400 });
+            merged.set(key, { productId, partnerProductId, quantity: total });
+        }
+        return [...merged.values()];
+    }
+
+    async function getPartnerOffers(productIds, { availableOnly = true } = {}) {
+        const ids = [...new Set(productIds)].filter(id => /^[A-Za-z0-9]{15,18}$/.test(id));
+        if (!ids.length) return [];
+        const filters = availableOnly
+            ? "AND Is_Active__c = true AND Available_Stock__c > 0 AND Selling_Price__c > 0 AND Partner__r.Active__c = true AND Product__r.Active__c = true"
+            : '';
+        const rows = await querySalesforce(
+            `SELECT Id, Partner__c, Partner__r.Name, Partner__r.Active__c, Partner__r.Discount_Code__c, Partner__r.Discount_Percent__c, Partner__r.Approval_Status__c,
+                Product__c, Product__r.Name, Selling_Price__c, Available_Stock__c, Partner_SKU__c, Is_Active__c
+             FROM Partner_Product__c WHERE Product__c IN (${ids.map(id => `'${id}'`).join(',')}) ${filters}
+             ORDER BY Selling_Price__c ASC, Partner__r.Name ASC LIMIT 5000`
+        );
+        return rows.map(offer => ({
+            partnerProductId: offer.Id,
+            productId: offer.Product__c,
+            partnerId: offer.Partner__c,
+            partnerName: offer.Partner__r?.Name || 'Partner',
+            sellingPrice: Number(offer.Selling_Price__c || 0),
+            availableStock: Number(offer.Available_Stock__c || 0),
+            partnerSku: offer.Partner_SKU__c || '',
+            active: offer.Is_Active__c === true && offer.Partner__r?.Active__c === true,
+            discountCode: offer.Partner__r?.Discount_Code__c || null,
+            discountPercent: Number(offer.Partner__r?.Discount_Percent__c || 0),
+            approvalStatus: offer.Partner__r?.Approval_Status__c || 'Not Required'
+        }));
+    }
+
     async function validateDiscount(req) {
         if (!accessTokenConfigured()) throw Object.assign(new Error('Connect Salesforce to validate partner discount codes.'), { statusCode: 503 });
         const body = await parseBody(req);
         const requestedCode = String(body.discountCode || '').trim().toUpperCase();
         if (!requestedCode) throw Object.assign(new Error('Enter a partner discount code.'), { statusCode: 400 });
-        const products = mergeOrderItems(body.items);
-        const ids = products.map(([id]) => `'${id}'`).join(',');
-        const liveProducts = await querySalesforce(
-            `SELECT Id, Name, Active__c, Unit_Price__c, Partner__c FROM Product__c WHERE Id IN (${ids})`
-        );
-        const productMap = new Map(liveProducts.map(product => [product.Id, product]));
+        const items = mergeMarketplaceItems(body.items);
+        const offers = await getPartnerOffers(items.map(item => item.productId));
+        const offerMap = new Map(offers.map(offer => [offer.partnerProductId, offer]));
+        const selectedOffers = [];
         let subtotal = 0;
-        for (const [id, quantity] of products) {
-            const product = productMap.get(id);
-            if (!product || product.Active__c !== true) throw Object.assign(new Error('One of the selected products is no longer available.'), { statusCode: 409 });
-            subtotal += Number(product.Unit_Price__c || 0) * quantity;
+        for (const item of items) {
+            const offer = offerMap.get(item.partnerProductId);
+            if (!offer || offer.productId !== item.productId || !offer.active || offer.availableStock < item.quantity) {
+                throw Object.assign(new Error('One of the selected seller offers is no longer available or has insufficient stock.'), { statusCode: 409 });
+            }
+            selectedOffers.push(offer);
+            subtotal += offer.sellingPrice * item.quantity;
         }
-        const discount = await resolvePartnerDiscount(requestedCode, liveProducts);
+        const discount = await resolvePartnerDiscount(requestedCode, selectedOffers);
         const discountAmount = Math.round(subtotal * (discount.discountPercent / 100) * 100) / 100;
         const finalTotal = Math.round((subtotal - discountAmount) * 100) / 100;
         return {
@@ -899,56 +955,22 @@ function createStoreApp(options = {}) {
             throw Object.assign(new Error('Refresh the page and submit the order again.'), { statusCode: 400 });
         }
 
-        const products = mergeOrderItems(body.items);
-        const ids = products.map(([id]) => `'${id}'`).join(',');
-        const liveProducts = await querySalesforce(
-            `SELECT Id, Name, Active__c, Available_Quantity__c, Partner__c, Partner__r.Name, Partner__r.Discount_Code__c, Partner__r.Discount_Percent__c FROM Product__c WHERE Id IN (${ids})`
-        );
-        const productMap = new Map(liveProducts.map(product => [product.Id, product]));
-        for (const [id, quantity] of products) {
-            const product = productMap.get(id);
-            if (!product || product.Active__c !== true) throw Object.assign(new Error('One of the selected products is no longer available.'), { statusCode: 409 });
-            if (Number(product.Available_Quantity__c || 0) < quantity) throw Object.assign(new Error(`${product.Name} does not have enough stock for that quantity.`), { statusCode: 409 });
-        }
-
-        const discount = await resolvePartnerDiscount(customer.discountCode, liveProducts);
+        const items = mergeMarketplaceItems(body.items);
         const customerLink = await findOrCreateCustomer(customer);
         if (customer.customerType === 'Business') await recordBusinessPipeline(customer, customerLink.accountId);
-
-        const websiteOrderId = stableId('order', body.clientRequestId);
-        const orderData = await upsertByExternalId('Sales_Order__c', 'Website_Order_ID__c', websiteOrderId, {
-            Customer__c: customerLink.customerId,
-            Portal_Contact__c: customerLink.contactId,
-            Partner__c: discount.partnerId,
-            Discount_Percent__c: discount.discountPercent,
-            Discount_Code__c: discount.discountCode,
-            Order_Date__c: new Date().toISOString().slice(0, 10),
-            Order_Status__c: 'Draft'
+        const requestKey = stableId('marketplace-order', body.clientRequestId);
+        const order = await salesforceRequest(`/services/apexrest/marketplace/orders`, {
+            method: 'POST',
+            body: JSON.stringify({ customerId: customerLink.customerId, requestKey, discountCode: customer.discountCode || null, items })
         });
-
-        for (const [productId, quantity] of products) {
-            const websiteLineId = stableId('line', `${websiteOrderId}:${productId}`);
-            await upsertByExternalId('Order_Item__c', 'Website_Order_Item_ID__c', websiteLineId, {
-                Sales_Order__r: { Website_Order_ID__c: websiteOrderId },
-                Product__c: productId,
-                Quantity__c: quantity
-            });
-        }
-
-        const orderRecordId = orderData.id;
-        await salesforceRequest(`/services/data/v${API_VERSION}/sobjects/Sales_Order__c/${orderRecordId}`, {
-            method: 'PATCH', body: JSON.stringify({ Order_Status__c: 'Submitted' })
-        });
-        const [order] = await querySalesforce(
-            `SELECT Id, Name, Order_Status__c, Approval_Status__c, Order_Total__c, Sync_Status__c FROM Sales_Order__c WHERE Id = '${orderRecordId}' LIMIT 1`
-        );
         return {
-            orderNumber: order?.Name || 'Submitted',
-            orderId: websiteOrderId,
-            status: order?.Order_Status__c || 'Submitted',
-            approvalStatus: order?.Approval_Status__c || 'Not Required',
-            total: order?.Order_Total__c || 0,
-            invoiceStatus: order?.Sync_Status__c || 'Not Synced'
+            orderNumber: order?.orderNumber || 'Submitted',
+            orderId: order?.orderId || requestKey,
+            inventorySource: 'Partner Product Offers',
+            status: order?.status || 'Submitted',
+            approvalStatus: order?.approvalStatus || 'Not Required',
+            total: order?.total || 0,
+            invoiceStatus: order?.invoiceStatus || 'Not Synced'
         };
     }
 
@@ -957,7 +979,20 @@ function createStoreApp(options = {}) {
         const products = await querySalesforce(
             `SELECT Id, Name, Product_Code__c, Description__c, Unit_Price__c, Available_Quantity__c, Reorder_Level__c, Active__c, Low_Stock__c, Category__c FROM Product__c WHERE Active__c = true ORDER BY Name LIMIT 2000`
         );
+        const offers = await getPartnerOffers(products.map(product => product.Id));
+        const offersByProduct = new Map();
+        for (const offer of offers) {
+            if (!offersByProduct.has(offer.productId)) offersByProduct.set(offer.productId, []);
+            offersByProduct.get(offer.productId).push(offer);
+        }
+        for (const product of products) product.partnerOffers = offersByProduct.get(product.Id) || [];
         return { source: 'salesforce', products };
+    }
+
+    async function listOffersForProduct(productId) {
+        if (!/^[A-Za-z0-9]{15,18}$/.test(productId)) throw Object.assign(new Error('Invalid Salesforce product ID.'), { statusCode: 400 });
+        if (!accessTokenConfigured()) throw Object.assign(new Error('Connect Salesforce to load partner offers.'), { statusCode: 503 });
+        return { offers: await getPartnerOffers([productId]) };
     }
 
     async function addProduct(req) {
@@ -1016,6 +1051,46 @@ function createStoreApp(options = {}) {
             body: JSON.stringify(fields)
         });
         return { id: productId, updated: true };
+    }
+
+    async function savePartnerProduct(req) {
+        requireAdminKey(req);
+        if (!accessTokenConfigured()) throw Object.assign(new Error('Connect Salesforce to manage partner offers.'), { statusCode: 503 });
+        const body = await parseBody(req);
+        const offerId = String(body.offerId || '');
+        const partnerId = String(body.partnerId || '');
+        const productId = String(body.productId || '');
+        const price = Number(body.sellingPrice);
+        const stock = Number(body.availableStock);
+        const partnerSku = String(body.partnerSku || '').trim();
+        if (offerId && !/^[A-Za-z0-9]{15,18}$/.test(offerId)) throw Object.assign(new Error('Invalid partner offer ID.'), { statusCode: 400 });
+        if (!/^[A-Za-z0-9]{15,18}$/.test(partnerId) || !/^[A-Za-z0-9]{15,18}$/.test(productId)) {
+            throw Object.assign(new Error('Choose a valid partner and product.'), { statusCode: 400 });
+        }
+        if (!Number.isFinite(price) || price <= 0) throw Object.assign(new Error('Selling price must be greater than zero.'), { statusCode: 400 });
+        if (!Number.isInteger(stock) || stock < 0) throw Object.assign(new Error('Available stock must be a whole non-negative number.'), { statusCode: 400 });
+        if (partnerSku.length > 80) throw Object.assign(new Error('Partner SKU must be 80 characters or fewer.'), { statusCode: 400 });
+        const [partner, product] = await Promise.all([
+            querySalesforce(`SELECT Id FROM Partner__c WHERE Id = '${partnerId}' LIMIT 1`),
+            querySalesforce(`SELECT Id FROM Product__c WHERE Id = '${productId}' LIMIT 1`)
+        ]);
+        if (!partner.length || !product.length) throw Object.assign(new Error('The selected partner or product was not found.'), { statusCode: 404 });
+        const fields = {
+            Partner__c: partnerId,
+            Product__c: productId,
+            Selling_Price__c: price,
+            Available_Stock__c: stock,
+            Partner_SKU__c: partnerSku || null,
+            Is_Active__c: body.active !== false && body.active !== 'false'
+        };
+        let id = offerId;
+        if (id) {
+            await salesforceRequest(`/services/data/v${API_VERSION}/sobjects/Partner_Product__c/${id}`, { method: 'PATCH', body: JSON.stringify(fields) });
+        } else {
+            const created = await salesforceRequest(`/services/data/v${API_VERSION}/sobjects/Partner_Product__c/`, { method: 'POST', body: JSON.stringify(fields) });
+            id = created.id;
+        }
+        return { id, updated: Boolean(offerId), created: !offerId };
     }
 
     async function decideOrderApproval(req, orderId) {
@@ -1330,6 +1405,10 @@ function createStoreApp(options = {}) {
             if (req.method === 'GET' && url.pathname === '/api/products') {
                 return sendJson(res, 200, await listProducts());
             }
+            const productOffersMatch = url.pathname.match(/^\/api\/products\/([A-Za-z0-9]{15,18})\/partners$/);
+            if (req.method === 'GET' && productOffersMatch) {
+                return sendJson(res, 200, await listOffersForProduct(productOffersMatch[1]));
+            }
             if (req.method === 'POST' && url.pathname === '/api/discounts/validate') {
                 return sendJson(res, 200, await validateDiscount(req));
             }
@@ -1432,6 +1511,7 @@ function createStoreApp(options = {}) {
                 const queries = {
                     customers: `SELECT Id, Name, Email__c, Phone__c, Customer_Type__c, Business_Name__c, CreatedDate FROM Customer__c ORDER BY CreatedDate DESC LIMIT 100`,
                     partners: `SELECT Id, Name, Partner_Email__c, Discount_Code__c, Discount_Percent__c, Approval_Status__c FROM Partner__c ORDER BY Name LIMIT 100`,
+                    partnerOffers: `SELECT Id, Name, Partner__c, Partner__r.Name, Product__c, Product__r.Name, Selling_Price__c, Available_Stock__c, Partner_SKU__c, Is_Active__c FROM Partner_Product__c ORDER BY Product__r.Name, Partner__r.Name LIMIT 500`,
                     invoices: `SELECT Id, Name, Invoice_Date__c, Invoice_Amount__c, External_Invoice_ID__c, Sync_Status__c, Sales_Order__r.Name FROM Invoice__c ORDER BY CreatedDate DESC LIMIT 100`,
                     inventory: `SELECT Id, Name, Product_Code__c, Available_Quantity__c, Reorder_Level__c, Unit_Price__c, Active__c FROM Product__c ORDER BY Name LIMIT 500`,
                     analytics: `SELECT Id, Order_Status__c, Approval_Status__c, Order_Total__c FROM Sales_Order__c ORDER BY CreatedDate DESC LIMIT 500`
@@ -1466,6 +1546,10 @@ function createStoreApp(options = {}) {
                             approvalWorkItemAvailable: pendingPartnerIds.has(partner.Id)
                         }))
                     });
+                }
+                if (view === 'partnerOffers') {
+                    const partners = await querySalesforce(`SELECT Id, Name FROM Partner__c WHERE Active__c = true ORDER BY Name LIMIT 500`);
+                    return sendJson(res, 200, { view, records, partners });
                 }
                 if (view === 'inventory') {
                     const lowStock = records.filter(item => item.Active__c && Number(item.Available_Quantity__c || 0) <= Number(item.Reorder_Level__c || 0)).length;
@@ -1512,6 +1596,9 @@ function createStoreApp(options = {}) {
             }
             if (req.method === 'POST' && url.pathname === '/api/admin/products') {
                 return sendJson(res, 201, await addProduct(req));
+            }
+            if (req.method === 'POST' && url.pathname === '/api/admin/partner-products') {
+                return sendJson(res, 200, await savePartnerProduct(req));
             }
             const productUpdateMatch = url.pathname.match(/^\/api\/admin\/products\/([A-Za-z0-9]{15,18})$/);
             if (req.method === 'PATCH' && productUpdateMatch) {

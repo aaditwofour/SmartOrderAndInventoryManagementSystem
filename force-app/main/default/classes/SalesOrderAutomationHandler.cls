@@ -8,6 +8,9 @@ public with sharing class SalesOrderAutomationHandler {
         Set<Id> discountChangedOrderIds = new Set<Id>();
         for (Sales_Order__c orderRecord : records) {
             Sales_Order__c prior = oldMap.get(orderRecord.Id);
+            if (prior.Order_Status__c != 'Draft' && orderRecord.Inventory_Source__c != prior.Inventory_Source__c) {
+                orderRecord.addError('The inventory source cannot be changed after an order is submitted.');
+            }
             if (orderRecord.Discount_Percent__c != prior.Discount_Percent__c) discountChangedOrderIds.add(orderRecord.Id);
             if (orderRecord.Order_Status__c == 'Submitted' && prior.Order_Status__c == 'Draft') {
                 if (orderRecord.Order_Total__c == null || orderRecord.Order_Total__c <= 0) {

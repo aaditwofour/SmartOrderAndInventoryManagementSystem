@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ListView xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Active_Partner_Offers</fullName>
+    <columns>NAME</columns>
+    <columns>Partner__c</columns>
+    <columns>Product__c</columns>
+    <columns>Selling_Price__c</columns>
+    <columns>Available_Stock__c</columns>
+    <columns>Partner_SKU__c</columns>
+    <columns>Is_Active__c</columns>
+    <filterScope>Everything</filterScope>
+    <filters>
+        <field>Is_Active__c</field>
+        <operation>equals</operation>
+        <value>1</value>
+    </filters>
+    <label>Active Partner Offers</label>
+</ListView>

@@ -3,10 +3,14 @@ const state = {
     source: 'demo',
     status: null,
     cart: new Map(),
+    selectedOffers: new Map(),
+    offerSort: 'recommended',
     currency: 'INR',
     requestId: null,
     customerProfile: null,
-    caseFlow: null
+    caseFlow: null,
+    adminPartners: [],
+    partnerOfferRecords: []
 };
 
 const $ = selector => document.querySelector(selector);
@@ -108,20 +112,39 @@ function filteredProducts() {
     });
 }
 
+function sortedPartnerOffers(product) {
+    const offers = [...(product.partnerOffers || [])].filter(offer => offer.active && Number(offer.availableStock) > 0 && Number(offer.sellingPrice) > 0);
+    if (state.offerSort === 'price-asc') offers.sort((a, b) => a.sellingPrice - b.sellingPrice || a.partnerName.localeCompare(b.partnerName));
+    else if (state.offerSort === 'price-desc') offers.sort((a, b) => b.sellingPrice - a.sellingPrice || a.partnerName.localeCompare(b.partnerName));
+    else if (state.offerSort === 'availability') offers.sort((a, b) => b.availableStock - a.availableStock || a.sellingPrice - b.sellingPrice);
+    else offers.sort((a, b) => a.sellingPrice - b.sellingPrice || a.partnerName.localeCompare(b.partnerName));
+    return offers;
+}
+
 function renderProducts() {
     const products = filteredProducts();
     const grid = $('#productGrid');
     grid.innerHTML = products.map((product, index) => {
-        const available = Number(product.Available_Quantity__c || 0);
+        const offers = sortedPartnerOffers(product);
+        let selectedOfferId = state.selectedOffers.get(product.Id);
+        if (!offers.some(offer => offer.partnerProductId === selectedOfferId)) {
+            selectedOfferId = offers[0]?.partnerProductId || '';
+            if (selectedOfferId) state.selectedOffers.set(product.Id, selectedOfferId);
+            else state.selectedOffers.delete(product.Id);
+        }
+        const selectedOffer = offers.find(offer => offer.partnerProductId === selectedOfferId);
+        const available = Number(selectedOffer?.availableStock || 0);
         const quantity = state.cart.get(product.Id) || 0;
         const preview = String(product.Id).startsWith('preview-');
         const description = product.Description__c || 'A useful everyday essential, chosen for quality and lasting utility.';
-        const stockLabel = preview ? 'Preview item' : available > 0 ? (available <= Number(product.Reorder_Level__c || 0) ? 'Running low' : 'In stock') : 'Out of stock';
+        const stockLabel = preview ? 'Preview item' : offers.length ? `${offers.length} ${offers.length === 1 ? 'seller' : 'sellers'}` : 'No active seller';
+        const productPrice = selectedOffer?.sellingPrice ?? offers[0]?.sellingPrice ?? product.Unit_Price__c;
+        const offerChoices = offers.length ? `<fieldset class="seller-offers"><legend>Choose your seller</legend>${offers.map(offer => `<label class="seller-offer${offer.partnerProductId === selectedOfferId ? ' is-selected' : ''}"><input type="radio" name="seller-${html(product.Id)}" data-select-offer="${html(product.Id)}" value="${html(offer.partnerProductId)}" ${offer.partnerProductId === selectedOfferId ? 'checked' : ''}><span class="seller-offer-copy"><strong>${html(offer.partnerName)}</strong><small>${Number(offer.availableStock)} available${offer.partnerSku ? ` · SKU ${html(offer.partnerSku)}` : ''}</small></span><strong class="seller-offer-price">${money(offer.sellingPrice)}</strong></label>`).join('')}</fieldset>` : `<p class="no-seller-offers">${preview ? 'Seller prices appear after the store connects to Salesforce.' : 'No active partner offers for this product yet.'}</p>`;
         return `<article class="product-card">
             <div class="product-image ${productArtClass(product, index)}" aria-hidden="true"><span class="product-ribbon">${html(product.Product_Code__c || 'F&amp;F ESSENTIAL')}</span><span class="stock-badge${available <= Number(product.Reorder_Level__c || 0) && !preview ? ' low' : ''}"></span><div class="product-shape"><span class="shape-mark">F&amp;F</span><span class="shape-lines">EVERYDAY<br>ESSENTIALS</span><span class="shape-code">${String(index + 1).padStart(2, '0')} / FIELD</span></div></div>
             <div class="product-info"><div class="product-meta"><span>${html(product.Product_Code__c || 'FIELD & FORM')}</span><span>${html(stockLabel)}</span></div>
             <h3 class="product-name">${html(product.Name)}</h3><p class="product-description">${html(description)}</p>
-            <div class="product-buy"><strong class="product-price">${money(product.Unit_Price__c)}</strong><button class="add-to-bag" type="button" data-add="${html(product.Id)}" aria-label="Add ${html(product.Name)} to cart" title="Add ${html(product.Name)} to cart" ${(!preview && available < 1) ? 'disabled' : ''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h2l2.1 10.1a2 2 0 0 0 2 1.6h7.8a2 2 0 0 0 1.9-1.4L21 8H6"/><circle cx="10" cy="20" r="1"/><circle cx="18" cy="20" r="1"/></svg>${quantity ? `<b class="product-cart-quantity" aria-label="${quantity} in cart">${quantity}</b>` : ''}</button></div></div>
+            ${offerChoices}<div class="product-buy"><strong class="product-price">${productPrice == null ? 'Unavailable' : money(productPrice)}</strong><button class="add-to-bag" type="button" data-add="${html(product.Id)}" aria-label="Add ${html(product.Name)} from selected seller to cart" title="Add ${html(product.Name)} from selected seller to cart" ${!selectedOffer ? 'disabled' : ''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h2l2.1 10.1a2 2 0 0 0 2 1.6h7.8a2 2 0 0 0 1.9-1.4L21 8H6"/><circle cx="10" cy="20" r="1"/><circle cx="18" cy="20" r="1"/></svg>${quantity ? `<b class="product-cart-quantity" aria-label="${quantity} in cart">${quantity}</b>` : ''}</button></div></div>
         </article>`;
     }).join('');
     $('#emptyState').classList.toggle('hidden', products.length > 0);
@@ -129,14 +152,18 @@ function renderProducts() {
 }
 
 function renderCart() {
-    const rows = [...state.cart.entries()].map(([id, quantity]) => ({ product: state.products.find(item => item.Id === id), quantity })).filter(row => row.product);
+    const rows = [...state.cart.entries()].map(([id, quantity]) => {
+        const product = state.products.find(item => item.Id === id);
+        const offer = product?.partnerOffers?.find(item => item.partnerProductId === state.selectedOffers.get(id));
+        return { product, offer, quantity };
+    }).filter(row => row.product);
     const count = rows.reduce((sum, row) => sum + row.quantity, 0);
-    const subtotal = rows.reduce((sum, row) => sum + Number(row.product.Unit_Price__c || 0) * row.quantity, 0);
+    const subtotal = rows.reduce((sum, row) => sum + Number(row.offer?.sellingPrice || 0) * row.quantity, 0);
     $('#cartCount').textContent = String(count);
     $('#cartHeadingCount').textContent = `(${count})`;
     $('#cartEmpty').classList.toggle('hidden', rows.length > 0);
     $('#cartSummary').classList.toggle('hidden', rows.length === 0);
-    $('#cartItems').innerHTML = rows.map(({ product, quantity }) => `<div class="cart-line"><div class="cart-line-art ${productArtClass(product, 1)}"><span class="art-wordmark">F&amp;F</span></div><div class="cart-line-copy"><strong>${html(product.Name)}</strong><small>${money(product.Unit_Price__c)} each</small><div class="quantity-control"><button type="button" data-quantity="${html(product.Id)}" data-change="-1" aria-label="Remove one ${html(product.Name)}">−</button><span>${quantity}</span><button type="button" data-quantity="${html(product.Id)}" data-change="1" aria-label="Add one ${html(product.Name)}">+</button><button class="remove-line" type="button" data-remove="${html(product.Id)}">Remove</button></div></div><strong class="cart-line-total">${money(Number(product.Unit_Price__c || 0) * quantity)}</strong></div>`).join('');
+    $('#cartItems').innerHTML = rows.map(({ product, offer, quantity }) => `<div class="cart-line"><div class="cart-line-art ${productArtClass(product, 1)}"><span class="art-wordmark">F&amp;F</span></div><div class="cart-line-copy"><strong>${html(product.Name)}</strong><small>${html(offer?.partnerName || 'Seller offer unavailable')} · ${money(offer?.sellingPrice || 0)} each</small><div class="quantity-control"><button type="button" data-quantity="${html(product.Id)}" data-change="-1" aria-label="Remove one ${html(product.Name)}">−</button><span>${quantity}</span><button type="button" data-quantity="${html(product.Id)}" data-change="1" aria-label="Add one ${html(product.Name)}">+</button><button class="remove-line" type="button" data-remove="${html(product.Id)}">Remove</button></div></div><strong class="cart-line-total">${money(Number(offer?.sellingPrice || 0) * quantity)}</strong></div>`).join('');
     $('#cartSubtotal').textContent = money(subtotal);
     renderProducts();
 }
@@ -162,6 +189,7 @@ function renderConnection() {
     $('#productForm').querySelectorAll('input,textarea,button').forEach(input => input.disabled = !connected);
     $('#productUpdateForm').querySelectorAll('input,select,button').forEach(input => input.disabled = !connected);
     $('#partnerCreateForm').querySelectorAll('input,button').forEach(input => input.disabled = !connected);
+    $('#partnerOfferForm').querySelectorAll('input,select,button').forEach(input => input.disabled = !connected);
     $('#customerLoginHelp').textContent = connected
         ? 'Sign in to view your saved orders and track their status.'
         : 'You can browse as a guest. Connect Salesforce to create accounts and place live orders.';
@@ -208,7 +236,7 @@ function renderCustomerOrders(orders) {
     }
     list.innerHTML = orders.map(order => {
         const date = order.date ? new Date(`${order.date}T00:00:00`).toLocaleDateString() : 'Date unavailable';
-        const items = (order.items || []).map(item => `<li><span>${html(item.productName)} × ${Number(item.quantity) || 0}</span><strong>${money(item.lineTotal)}</strong></li>`).join('');
+        const items = (order.items || []).map(item => `<li><span>${html(item.productName)} <small>from ${html(item.partnerName || 'seller')}</small> × ${Number(item.quantity) || 0}</span><strong>${money(item.lineTotal)}</strong></li>`).join('');
         const status = String(order.status || 'Unknown');
         const normalized = status.toLowerCase();
         const steps = ['Submitted', 'Approved', 'Processing', 'Completed'];
@@ -278,11 +306,26 @@ function readStoredCart(key) {
     } catch { return []; }
 }
 
+function serializeCart() {
+    return [...state.cart.entries()].map(([productId, quantity]) => ({
+        productId,
+        partnerProductId: state.selectedOffers.get(productId) || '',
+        quantity
+    }));
+}
+
 function applySavedCart(items) {
     const availableIds = new Set(state.products.map(product => product.Id));
+    state.selectedOffers.clear();
     state.cart = new Map((items || [])
         .filter(item => availableIds.has(item.productId) && Number.isInteger(Number(item.quantity)) && Number(item.quantity) > 0)
         .map(item => [item.productId, Number(item.quantity)]));
+    for (const item of items || []) {
+        const product = state.products.find(row => row.Id === item.productId);
+        if (product?.partnerOffers?.some(offer => offer.partnerProductId === item.partnerProductId)) {
+            state.selectedOffers.set(item.productId, item.partnerProductId);
+        }
+    }
     renderProducts();
     renderCart();
     renderAdminProductOptions();
@@ -291,9 +334,16 @@ function applySavedCart(items) {
 async function restoreCustomerProgress(profile) {
     const guestCart = readStoredCart(GUEST_CART_KEY);
     const saved = await api('/api/customer-progress');
-    const merged = new Map((saved.cart || []).map(item => [item.productId, Number(item.quantity)]));
-    for (const item of guestCart) merged.set(item.productId, (merged.get(item.productId) || 0) + Number(item.quantity || 0));
-    const cart = [...merged.entries()].map(([productId, quantity]) => ({ productId, quantity }));
+    const merged = new Map((saved.cart || []).map(item => [item.productId, { ...item, quantity: Number(item.quantity) }]));
+    for (const item of guestCart) {
+        const prior = merged.get(item.productId);
+        if (!prior || prior.partnerProductId === item.partnerProductId) {
+            merged.set(item.productId, { ...item, quantity: (prior?.quantity || 0) + Number(item.quantity || 0) });
+        } else {
+            merged.set(item.productId, item);
+        }
+    }
+    const cart = [...merged.values()];
     applySavedCart(cart);
     localStorage.setItem(cartStorageKey(profile.email), JSON.stringify(cart));
     if (guestCart.length) {
@@ -307,7 +357,7 @@ async function restoreGuestCart() {
 }
 
 function scheduleCartSave() {
-    const cart = [...state.cart.entries()].map(([productId, quantity]) => ({ productId, quantity }));
+    const cart = serializeCart();
     localStorage.setItem(cartStorageKey(), JSON.stringify(cart));
     clearTimeout(customerCartSaveTimer);
     if (!state.customerProfile) return;
@@ -565,7 +615,7 @@ async function previewCheckoutDiscount() {
         preview.innerHTML = '';
         return;
     }
-    const items = [...state.cart].map(([productId, quantity]) => ({ productId, quantity }));
+    const items = serializeCart();
     if (!items.length) return;
     preview.classList.remove('hidden');
     preview.textContent = 'Checking discount code…';
@@ -603,6 +653,7 @@ async function loadOrderDashboard() {
 const adminRecordColumns = {
     analytics: [['Status', 'status'], ['Orders', 'orders'], ['Order value', 'value', 'money'], ['Awaiting approval', 'approvals']],
     inventory: [['Product', 'Name'], ['SKU', 'Product_Code__c'], ['Stock', 'Available_Quantity__c'], ['Reorder at', 'Reorder_Level__c'], ['Unit price', 'Unit_Price__c', 'money'], ['Status', 'Active__c', 'active']],
+    partnerOffers: [['Offer', 'Name'], ['Partner', 'Partner__r.Name'], ['Product', 'Product__r.Name'], ['Partner SKU', 'Partner_SKU__c'], ['Selling price', 'Selling_Price__c', 'money'], ['Stock', 'Available_Stock__c'], ['Status', 'Is_Active__c', 'active']],
     customers: [['Customer', 'Name'], ['Business', 'Business_Name__c'], ['Type', 'Customer_Type__c'], ['Email', 'Email__c'], ['Phone', 'Phone__c']],
     partners: [['Partner', 'Name'], ['Discount code', 'Discount_Code__c'], ['Discount', 'Discount_Percent__c', 'percent'], ['Email', 'Partner_Email__c'], ['Approval', 'Approval_Status__c', 'partnerApproval']],
     invoices: [['Invoice', 'Name'], ['Order', 'Sales_Order__r.Name'], ['Date', 'Invoice_Date__c'], ['Amount', 'Invoice_Amount__c', 'money'], ['Sync', 'Sync_Status__c'], ['External reference', 'External_Invoice_ID__c']]
@@ -610,7 +661,9 @@ const adminRecordColumns = {
 
 function adminRecordValue(record, column) {
     const [label, key, format] = column;
-    const value = key === 'Sales_Order__r.Name' ? record.Sales_Order__r?.Name : record[key];
+    const value = key === 'Sales_Order__r.Name' ? record.Sales_Order__r?.Name
+        : key === 'Partner__r.Name' ? record.Partner__r?.Name
+            : key === 'Product__r.Name' ? record.Product__r?.Name : record[key];
     if (format === 'money') return money(value || 0);
     if (format === 'percent') return `${Number(value || 0)}%`;
     if (format === 'active') return value ? 'Active' : 'Inactive';
@@ -631,6 +684,10 @@ function renderAdminRecords(data) {
     const columns = adminRecordColumns[view] || [];
     $('#adminRecordHead').innerHTML = `<tr>${columns.map(([label]) => `<th>${html(label)}</th>`).join('')}</tr>`;
     const records = data.records || [];
+    if (view === 'partnerOffers') {
+        state.adminPartners = data.partners || state.adminPartners;
+        renderPartnerOfferForm(records);
+    }
     $('#adminRecordRows').innerHTML = records.length
         ? records.map(record => `<tr>${columns.map(column => `<td>${renderAdminRecordCell(record, column)}</td>`).join('')}</tr>`).join('')
         : `<tr><td colspan="${columns.length || 1}">${view === 'partners' ? 'No partner discount codes yet. Create one below to enable website discounts.' : 'No matching Salesforce records.'}</td></tr>`;
@@ -643,6 +700,35 @@ function renderAdminRecords(data) {
                 ? `${records.filter(record => record.Approval_Status__c === 'Pending').length} partner discount codes await approval.`
             : `${records.length} Salesforce records shown.`;
     $('#partnerCreateForm').classList.toggle('hidden', view !== 'partners');
+    $('#partnerOfferForm').classList.toggle('hidden', view !== 'partnerOffers');
+}
+
+function renderPartnerOfferForm(records = []) {
+    state.partnerOfferRecords = records;
+    const offerSelect = $('#adminOfferSelect');
+    const partnerSelect = $('#adminOfferPartner');
+    const productSelect = $('#adminOfferProduct');
+    if (!offerSelect || !partnerSelect || !productSelect) return;
+    const previous = offerSelect.value;
+    offerSelect.innerHTML = '<option value="">New partner offer</option>' + records.map(record => `<option value="${html(record.Id)}">${html(record.Product__r?.Name || 'Product')} · ${html(record.Partner__r?.Name || 'Partner')} · ${money(record.Selling_Price__c)}</option>`).join('');
+    partnerSelect.innerHTML = state.adminPartners.map(partner => `<option value="${html(partner.Id)}">${html(partner.Name)}</option>`).join('');
+    const products = state.products.filter(product => !String(product.Id).startsWith('preview-'));
+    productSelect.innerHTML = products.map(product => `<option value="${html(product.Id)}">${html(product.Name)} (${html(product.Product_Code__c)})</option>`).join('');
+    if (previous && records.some(record => record.Id === previous)) offerSelect.value = previous;
+    syncPartnerOfferForm(records);
+}
+
+function syncPartnerOfferForm(records) {
+    const form = $('#partnerOfferForm');
+    if (!form) return;
+    const record = records.find(item => item.Id === $('#adminOfferSelect').value);
+    form.elements.partnerId.value = record?.Partner__c || state.adminPartners[0]?.Id || '';
+    form.elements.productId.value = record?.Product__c || state.products.find(item => !String(item.Id).startsWith('preview-'))?.Id || '';
+    form.elements.sellingPrice.value = record ? Number(record.Selling_Price__c || 0) : '';
+    form.elements.availableStock.value = record ? Number(record.Available_Stock__c || 0) : '';
+    form.elements.partnerSku.value = record?.Partner_SKU__c || '';
+    form.elements.active.value = record?.Is_Active__c === false ? 'false' : 'true';
+    $('#savePartnerOfferButton').textContent = record ? 'Update partner offer ↗' : 'Create partner offer ↗';
 }
 
 async function loadAdminRecords() {
@@ -747,12 +833,35 @@ $('#productGrid').addEventListener('click', event => {
     if (!button) return;
     const product = state.products.find(item => item.Id === button.dataset.add);
     if (!product) return;
+    const offer = product.partnerOffers?.find(item => item.partnerProductId === state.selectedOffers.get(product.Id));
+    if (!offer) return toast('Choose an available seller before adding this product.');
     const current = state.cart.get(product.Id) || 0;
-    if (!String(product.Id).startsWith('preview-') && current >= Number(product.Available_Quantity__c || 0)) return toast('There is not enough stock for another item.');
+    if (current >= Number(offer.availableStock || 0)) return toast(`There is not enough stock from ${offer.partnerName} for another item.`);
     state.cart.set(product.Id, current + 1);
     renderCart();
     scheduleCartSave();
     toast(`${product.Name} added to your bag.`);
+});
+$('#productGrid').addEventListener('change', event => {
+    const radio = event.target.closest('[data-select-offer]');
+    if (!radio) return;
+    const product = state.products.find(item => item.Id === radio.dataset.selectOffer);
+    const offer = product?.partnerOffers?.find(item => item.partnerProductId === radio.value);
+    if (!offer) return;
+    if ((state.cart.get(product.Id) || 0) > Number(offer.availableStock || 0)) {
+        radio.checked = false;
+        const current = product.partnerOffers.find(item => item.partnerProductId === state.selectedOffers.get(product.Id));
+        if (current) $('#productGrid').querySelector(`input[data-select-offer="${CSS.escape(product.Id)}"][value="${CSS.escape(current.partnerProductId)}"]`).checked = true;
+        return toast(`The bag quantity is greater than ${offer.partnerName}'s available stock.`);
+    }
+    state.selectedOffers.set(product.Id, offer.partnerProductId);
+    renderProducts();
+    renderCart();
+    scheduleCartSave();
+});
+$('#offerSort').addEventListener('change', event => {
+    state.offerSort = event.target.value;
+    renderProducts();
 });
 function updateCartFromEvent(event) {
     const remove = event.target.closest('[data-remove]');
@@ -764,7 +873,8 @@ function updateCartFromEvent(event) {
         if (quantity < 1) state.cart.delete(id);
         else {
             const product = state.products.find(item => item.Id === id);
-            if (!String(id).startsWith('preview-') && quantity > Number(product?.Available_Quantity__c || 0)) return toast('There is not enough stock for that quantity.');
+            const offer = product?.partnerOffers?.find(item => item.partnerProductId === state.selectedOffers.get(id));
+            if (quantity > Number(offer?.availableStock || 0)) return toast('There is not enough stock from the selected seller for that quantity.');
             state.cart.set(id, quantity);
         }
     }
@@ -847,7 +957,7 @@ $('#customerRegistrationForm').addEventListener('submit', async event => {
 });
 $('#customerSignOut').addEventListener('click', async () => {
     clearTimeout(customerCartSaveTimer);
-    const cart = [...state.cart.entries()].map(([productId, quantity]) => ({ productId, quantity }));
+    const cart = serializeCart();
     localStorage.setItem(GUEST_CART_KEY, JSON.stringify(cart));
     try {
         await api('/api/customer-progress', { method: 'PUT', body: JSON.stringify({ cart }) });
@@ -877,6 +987,33 @@ $('#refreshOrdersButton').addEventListener('click', loadOrderDashboard);
 $('#refreshAdminRecords').addEventListener('click', loadAdminRecords);
 $('#adminRecordView').addEventListener('change', loadAdminRecords);
 $('#partnerCreateForm').addEventListener('submit', createPartnerDiscount);
+$('#adminOfferSelect').addEventListener('change', () => syncPartnerOfferForm(state.partnerOfferRecords));
+$('#partnerOfferForm').addEventListener('submit', async event => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const button = $('#savePartnerOfferButton');
+    const error = $('#partnerOfferError');
+    const key = $('#adminKeyInput').value || sessionStorage.getItem('storeAdminKey') || '';
+    setError(error);
+    if (!key) return setError(error, 'Enter the website admin key above first.');
+    const values = Object.fromEntries(new FormData(form).entries());
+    setBusy(button, true, 'Saving…');
+    try {
+        await api('/api/admin/partner-products', {
+            method: 'POST',
+            headers: { 'x-admin-key': key },
+            body: JSON.stringify({ ...values, sellingPrice: Number(values.sellingPrice), availableStock: Number(values.availableStock), active: values.active === 'true' })
+        });
+        sessionStorage.setItem('storeAdminKey', key);
+        await refreshCatalog();
+        await loadAdminRecords();
+        toast(values.offerId ? 'Partner offer updated.' : 'Partner offer created.');
+    } catch (err) {
+        setError(error, err.message);
+    } finally {
+        setBusy(button, false, 'Save partner offer');
+    }
+});
 $('#applyDiscountButton').addEventListener('click', previewCheckoutDiscount);
 $('#checkoutDiscountCode').addEventListener('change', previewCheckoutDiscount);
 $('#adminProductSelect').addEventListener('change', syncAdminProductForm);
@@ -970,7 +1107,7 @@ $('#checkoutForm').addEventListener('submit', async event => {
     const button = $('#placeOrderButton');
     const error = $('#checkoutError');
     setError(error);
-    const items = [...state.cart].map(([productId, quantity]) => ({ productId, quantity }));
+    const items = serializeCart();
     if (items.length < 1) {
         setError(error, 'Add at least one product to your bag before placing the order.');
         return;

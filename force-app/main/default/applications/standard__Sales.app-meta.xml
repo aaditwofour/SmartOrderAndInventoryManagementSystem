@@ -18,6 +18,7 @@
     <tabs>standard-Case</tabs>
     <tabs>standard-Solution</tabs>
     <tabs>Product__c</tabs>
+    <tabs>Partner_Product__c</tabs>
     <tabs>Sales_Order__c</tabs>
     <tabs>standard-report</tabs>
     <tabs>standard-Dashboard</tabs>

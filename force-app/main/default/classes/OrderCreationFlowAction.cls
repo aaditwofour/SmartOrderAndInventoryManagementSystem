@@ -34,6 +34,7 @@ public with sharing class OrderCreationFlowAction {
             || !Schema.sObjectType.Sales_Order__c.fields.Customer__c.isCreateable()
             || !Schema.sObjectType.Sales_Order__c.fields.Order_Date__c.isCreateable()
             || !Schema.sObjectType.Sales_Order__c.fields.Order_Status__c.isCreateable()
+            || !Schema.sObjectType.Sales_Order__c.fields.Inventory_Source__c.isCreateable()
             || !Schema.sObjectType.Order_Item__c.isCreateable()
             || !Schema.sObjectType.Order_Item__c.fields.Sales_Order__c.isCreateable()
             || !Schema.sObjectType.Order_Item__c.fields.Product__c.isCreateable()
@@ -75,7 +76,7 @@ public with sharing class OrderCreationFlowAction {
         Set<String> duplicateCodes = new Set<String>();
         if (!discountCodes.isEmpty()) {
             for (Partner__c partner : [
-                SELECT Id, Discount_Code__c, Discount_Percent__c, Approval_Status__c
+                SELECT Id, Discount_Code__c, Discount_Percent__c, Approval_Status__c, Active__c
                 FROM Partner__c
                 WHERE Discount_Code__c IN :discountCodes
                 WITH USER_MODE
@@ -103,6 +104,7 @@ public with sharing class OrderCreationFlowAction {
                     throw new FlowActionException('The partner discount code ' + normalizedCode + ' is invalid.');
                 }
                 partner = partnersByCode.get(normalizedCode);
+                if (partner.Active__c != true) throw new FlowActionException('The partner discount code ' + normalizedCode + ' is inactive.');
                 if (partner.Approval_Status__c == 'Pending') {
                     throw new FlowActionException('The partner discount code ' + normalizedCode + ' is awaiting approval. Please try again later.');
                 }
@@ -126,6 +128,7 @@ public with sharing class OrderCreationFlowAction {
                 Customer__c=request.customerId,
                 Order_Date__c=Date.today(),
                 Order_Status__c='Draft',
+                Inventory_Source__c='Global_Product_Inventory',
                 Partner__c=partner == null ? null : partner.Id,
                 Discount_Code__c=partner == null ? null : normalizedCode,
                 Discount_Percent__c=partner == null ? 0 : (partner.Discount_Percent__c == null ? 0 : partner.Discount_Percent__c)

@@ -31,8 +31,8 @@ function jsonResponse(body, status = 200) {
 }
 
 function createMockSalesforceState() {
-    const partner1 = { Id: 'a05000000000001AAA', Name: 'Northside Tech', Discount_Code__c: 'NORTH10', Discount_Percent__c: 10, Approval_Status__c: 'Not Required' };
-    const partner2 = { Id: 'a05000000000002AAA', Name: 'ValueHub', Discount_Code__c: 'VALUE50', Discount_Percent__c: 50, Approval_Status__c: 'Approved' };
+    const partner1 = { Id: 'a05000000000001AAA', Name: 'Northside Tech', Active__c: true, Discount_Code__c: 'NORTH10', Discount_Percent__c: 10, Approval_Status__c: 'Not Required' };
+    const partner2 = { Id: 'a05000000000002AAA', Name: 'ValueHub', Active__c: true, Discount_Code__c: 'VALUE50', Discount_Percent__c: 50, Approval_Status__c: 'Approved' };
     const partners = [partner1, partner2];
     const invoices = [];
     const products = [
@@ -61,6 +61,10 @@ function createMockSalesforceState() {
             Partner__c: partner2.Id
         }
     ];
+    const partnerOffers = [
+        { Id: 'a09000000000001AAA', Partner__c: partner1.Id, Partner__r: { Name: partner1.Name, Active__c: true, Discount_Code__c: partner1.Discount_Code__c, Discount_Percent__c: partner1.Discount_Percent__c, Approval_Status__c: partner1.Approval_Status__c }, Product__c: products[0].Id, Product__r: { Name: products[0].Name, Active__c: true }, Selling_Price__c: 2500, Available_Stock__c: 5, Is_Active__c: true },
+        { Id: 'a09000000000002AAA', Partner__c: partner2.Id, Partner__r: { Name: partner2.Name, Active__c: true, Discount_Code__c: partner2.Discount_Code__c, Discount_Percent__c: partner2.Discount_Percent__c, Approval_Status__c: partner2.Approval_Status__c }, Product__c: products[1].Id, Product__r: { Name: products[1].Name, Active__c: true }, Selling_Price__c: 1500, Available_Stock__c: 6, Is_Active__c: true }
+    ];
     const customers = [];
     const contacts = [];
     const accounts = [];
@@ -81,6 +85,22 @@ function createMockSalesforceState() {
         if (parsed.pathname.endsWith('/services/apexrest/website/analytics/visit') && method === 'POST') {
             analyticsCalls.push(body);
             return jsonResponse({ sessions: 1, pageViews: analyticsCalls.length, repeatVisitor: false });
+        }
+
+        if (parsed.pathname.endsWith('/services/apexrest/marketplace/orders') && method === 'POST') {
+            const customer = customers.find(c => c.Id === body.customerId);
+            const discountPartner = partners.find(p => p.Discount_Code__c === body.discountCode);
+            let total = 0;
+            for (const item of body.items) {
+                const offer = partnerOffers.find(row => row.Id === item.partnerProductId && row.Product__c === item.productId);
+                if (!offer || offer.Available_Stock__c < item.quantity) return jsonResponse({ error: 'offer unavailable' }, 409);
+                offer.Available_Stock__c -= item.quantity;
+                total += offer.Selling_Price__c * item.quantity;
+            }
+            total *= 1 - Number(discountPartner?.Discount_Percent__c || 0) / 100;
+            const order = { Id: `a0200000000000${orders.length + 1}AAA`, Name: `SO-000${orders.length + 1}`, Website_Order_ID__c: body.requestKey, Customer__c: customer?.Id, CustomerEmail: customer?.Email__c || '', Order_Status__c: 'Processing', Approval_Status__c: 'Not Required', Order_Total__c: total, Discount_Code__c: body.discountCode, Sync_Status__c: 'Not Synced' };
+            orders.push(order);
+            return jsonResponse({ orderId: order.Id, orderNumber: order.Name, status: order.Order_Status__c, approvalStatus: order.Approval_Status__c, total, invoiceStatus: order.Sync_Status__c });
         }
 
         if (parsed.pathname.endsWith('/services/apexrest/assistant/lookup') && method === 'GET') {
@@ -125,6 +145,13 @@ function createMockSalesforceState() {
                     return jsonResponse({ done: true, records: products.filter(p => ids.has(p.Id)) });
                 }
                 return jsonResponse({ done: true, records: products });
+            }
+            if (soql.includes('FROM Partner_Product__c')) {
+                const match = soql.match(/WHERE Product__c IN \(([^)]+)\)/);
+                const ids = match ? new Set(match[1].split(',').map(s => s.trim().replace(/^'|'$/g, ''))) : null;
+                const records = partnerOffers.filter(offer => !ids || ids.has(offer.Product__c))
+                    .filter(offer => !soql.includes('Is_Active__c = true') || (offer.Is_Active__c && offer.Available_Stock__c > 0 && offer.Partner__r.Active__c && offer.Product__r.Active__c));
+                return jsonResponse({ done: true, records });
             }
             if (soql.includes('FROM Partner__c')) {
                 const idMatch = soql.match(/WHERE Id = '([^']+)'/);
@@ -203,6 +230,7 @@ function createMockSalesforceState() {
                 ...body
             };
             partners.push(partner);
+            partner.Active__c = true;
             if (partner.Approval_Status__c === 'Pending') {
                 pendingWorkItems.push({
                     Id: `04i00000000000${pendingWorkItems.length + 1}AAA`,
@@ -337,7 +365,8 @@ function createMockSalesforceState() {
         cases,
         analyticsCalls,
         approvalDecisions,
-        pendingWorkItems
+        pendingWorkItems,
+        partnerOffers
     };
 }
 
@@ -479,7 +508,7 @@ test('customer registration, password auth, cart persistence, discount validatio
         const putCartRes = await ctx.request('/api/customer-progress', {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json', Cookie: cookie },
-            body: JSON.stringify({ cart: [{ productId: sf.products[1].Id, quantity: 2 }] })
+            body: JSON.stringify({ cart: [{ productId: sf.products[1].Id, partnerProductId: sf.partnerOffers[1].Id, quantity: 2 }] })
         });
         assert.equal(putCartRes.status, 200);
         const getCartRes = await ctx.request('/api/customer-progress', {
@@ -496,7 +525,7 @@ test('customer registration, password auth, cart persistence, discount validatio
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
                 discountCode: 'value50',
-                items: [{ productId: sf.products[1].Id, quantity: 2 }]
+                items: [{ productId: sf.products[1].Id, partnerProductId: sf.partnerOffers[1].Id, quantity: 2 }]
             })
         });
         assert.equal(valRes.status, 200);
@@ -513,7 +542,7 @@ test('customer registration, password auth, cart persistence, discount validatio
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
                 discountCode: 'NORTH10',
-                items: [{ productId: sf.products[1].Id, quantity: 1 }]
+                items: [{ productId: sf.products[1].Id, partnerProductId: sf.partnerOffers[1].Id, quantity: 1 }]
             })
         });
         assert.equal(badValRes.status, 400);
@@ -532,7 +561,7 @@ test('customer registration, password auth, cart persistence, discount validatio
                     businessName: 'Northstar Studio',
                     discountCode: 'VALUE50'
                 },
-                items: [{ productId: sf.products[1].Id, quantity: 2 }]
+                items: [{ productId: sf.products[1].Id, partnerProductId: sf.partnerOffers[1].Id, quantity: 2 }]
             })
         });
         assert.equal(orderRes.status, 201);
@@ -696,11 +725,12 @@ test('store admin reads Salesforce workspaces and creates unique partner discoun
         assert.equal(createdPartner.discountCode, 'DEMO-50');
         assert.equal(createdPartner.approvalStatus, 'Pending');
         assert.equal(sf.partners.at(-1).Discount_Percent__c, 50);
+        sf.partnerOffers.push({ Id: 'a09000000000003AAA', Partner__c: createdPartner.id, Partner__r: { Name: createdPartner.name, Active__c: true, Discount_Code__c: 'DEMO-50', Discount_Percent__c: 50, Approval_Status__c: 'Pending' }, Product__c: sf.products[0].Id, Product__r: { Name: sf.products[0].Name, Active__c: true }, Selling_Price__c: 2500, Available_Stock__c: 5, Is_Active__c: true });
 
         const blockedValidation = await ctx.request('/api/discounts/validate', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ discountCode: 'DEMO-50', items: [{ productId: sf.products[0].Id, quantity: 1 }] })
+            body: JSON.stringify({ discountCode: 'DEMO-50', items: [{ productId: sf.products[0].Id, partnerProductId: 'a09000000000003AAA', quantity: 1 }] })
         });
         assert.equal(blockedValidation.status, 409);
         assert.match((await blockedValidation.json()).error, /waiting for approval/);
@@ -716,10 +746,11 @@ test('store admin reads Salesforce workspaces and creates unique partner discoun
         assert.equal(partnerDecision.status, 200);
         assert.equal((await partnerDecision.json()).approvalStatus, 'Approved');
         sf.products[0].Partner__c = createdPartner.id;
+        sf.partnerOffers[2].Partner__r.Approval_Status__c = 'Approved';
         const approvedValidation = await ctx.request('/api/discounts/validate', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ discountCode: 'DEMO-50', items: [{ productId: sf.products[0].Id, quantity: 1 }] })
+            body: JSON.stringify({ discountCode: 'DEMO-50', items: [{ productId: sf.products[0].Id, partnerProductId: 'a09000000000003AAA', quantity: 1 }] })
         });
         assert.equal(approvedValidation.status, 200);
         assert.equal((await approvedValidation.json()).requiresApproval, false);

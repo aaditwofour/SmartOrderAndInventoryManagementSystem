@@ -284,6 +284,21 @@ body { background:#fff; color:var(--ink); font-family:var(--sans); }
 .catalog-section { padding-top:56px; }.section-heading .eyebrow { color:#5844c9; }.section-heading h2 { font-size:34px; }.section-heading h2 em { font-family:var(--display); font-style:normal; color:#5140bc; font-weight:700; }.catalog-toolbar { margin-top:20px; }.category-chip { border-radius:30px; }.category-chip.is-active { background:#5236cf; border-color:#5236cf; }.search-box { border-radius:10px; }.product-grid { gap:17px; }.product-card { padding:10px; border:1px solid #efedf5; border-radius:13px; box-shadow:0 5px 18px rgba(34,30,60,.035); }.product-image { border-radius:10px; background:#f5f3fb; }.product-art { border-radius:10px; }.product-info { padding:13px 3px 3px; }.product-name { font-size:15px; }.add-to-bag { border-radius:8px; color:#fff; background:#5236cf; }.add-to-bag:hover { background:#3721a2; }.story-section { border-top:1px solid #f0eef5; }.site-footer { margin-top:35px; border-color:#eeeef4; }
 @media (max-width:960px) { .main-nav { gap:18px; }.quick-category-grid { grid-template-columns:repeat(3,minmax(0,1fr)); }.hero { min-height:350px; } }
 @media (max-width:680px) { .site-header { width:calc(100% - 24px); margin-top:8px; border-radius:13px; }.hero { width:calc(100% - 24px); margin-top:10px; min-height:570px; padding:27px 22px 0; background:linear-gradient(160deg,#fff4f0 0%,#fff4f1 48%,#f2edff 48%,#faf8ff 100%); }.hero-copy { padding:10px 0 0; }.hero h1 { font-size:clamp(39px,11vw,57px); }.hero-art { min-height:260px; transform:scale(.82); transform-origin:center top; }.hero-sun { width:220px;height:220px;left:17%; }.hero-ring { width:245px;height:245px;left:14%; }.hero-headphones { transform:scale(.82) rotate(-13deg); }.hero-price { right:0; }.quick-categories,.promo-banner { width:calc(100% - 32px); }.quick-categories { margin-top:28px; }.mini-section-heading h2 { font-size:22px; }.quick-category-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; }.quick-category-card { min-height:95px; }.promo-banner { min-height:245px; margin-top:24px; padding:22px 18px; grid-template-columns:1.1fr .9fr; }.promo-copy h2 { font-size:25px; }.promo-art { transform:scale(.72);transform-origin:center; }.catalog-section { padding:45px 16px 55px; }.section-heading h2 { font-size:28px; }.product-card { padding:7px; }.product-info { padding-top:9px; } }
+
+.offer-sort-label { display:flex; align-items:center; gap:8px; color:var(--muted); font-size:10px; white-space:nowrap; }
+.offer-sort-label select { min-height:34px; padding:0 28px 0 10px; border:1px solid var(--line); border-radius:4px; background:#fff; color:var(--ink); font:inherit; }
+.seller-offers { display:grid; gap:6px; min-width:0; margin:12px 0 0; padding:0; border:0; }
+.seller-offers legend { margin-bottom:6px; color:var(--muted); font-size:10px; font-weight:700; }
+.seller-offer { display:grid; grid-template-columns:16px minmax(0,1fr) auto; align-items:center; gap:8px; padding:8px; border:1px solid var(--line); border-radius:5px; cursor:pointer; }
+.seller-offer.is-selected { border-color:var(--green); background:#f5f8f3; }
+.seller-offer input { margin:0; accent-color:var(--green); }
+.seller-offer-copy { display:grid; gap:2px; min-width:0; }
+.seller-offer-copy strong { overflow:hidden; color:var(--ink); font-size:10px; text-overflow:ellipsis; white-space:nowrap; }
+.seller-offer-copy small { color:var(--muted); font-size:9px; }
+.seller-offer-price { color:var(--green); font-size:10px; white-space:nowrap; }
+.no-seller-offers { min-height:28px; margin:12px 0 0; color:var(--muted); font-size:10px; }
+.product-buy { align-items:center; }
+@media (max-width:680px) { .offer-sort-label { justify-content:space-between; }.offer-sort-label select { flex:1; }.seller-offer { gap:5px; padding:6px; }.seller-offer-copy strong,.seller-offer-price { font-size:9px; } }
 .add-to-bag { width:42px; min-height:42px; height:42px; padding:0; gap:0; position:relative; flex:0 0 42px; border-radius:10px; }
 .add-to-bag > span { display:none; }
 .add-to-bag svg { width:17px; height:17px; }

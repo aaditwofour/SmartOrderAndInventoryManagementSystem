@@ -50,6 +50,10 @@
       </layoutItems>
       <layoutItems>
         <behavior>Readonly</behavior>
+        <field>Inventory_Source__c</field>
+      </layoutItems>
+      <layoutItems>
+        <behavior>Readonly</behavior>
         <field>Sync_Error__c</field>
       </layoutItems>
       <layoutItems>

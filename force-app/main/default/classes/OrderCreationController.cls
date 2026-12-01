@@ -10,7 +10,7 @@ public with sharing class OrderCreationController {
         List<PartnerDiscountOption> options = new List<PartnerDiscountOption>();
         if (!Schema.sObjectType.Partner__c.isAccessible()) return options;
         for (Partner__c partner : [
-            SELECT Id, Name, Discount_Code__c, Discount_Percent__c, Approval_Status__c
+            SELECT Id, Name, Discount_Code__c, Discount_Percent__c, Approval_Status__c, Active__c
             FROM Partner__c
             WHERE Discount_Code__c != null
                 AND (Approval_Status__c = 'Approved' OR (Approval_Status__c = 'Not Required' AND Discount_Percent__c <= 40))
@@ -18,7 +18,7 @@ public with sharing class OrderCreationController {
             ORDER BY Name
             LIMIT 200
         ]) {
-            options.add(new PartnerDiscountOption(partner));
+            if (partner.Active__c == true) options.add(new PartnerDiscountOption(partner));
         }
         return options;
     }
@@ -35,6 +35,7 @@ public with sharing class OrderCreationController {
             || !Schema.sObjectType.Sales_Order__c.fields.Customer__c.isCreateable()
             || !Schema.sObjectType.Sales_Order__c.fields.Order_Date__c.isCreateable()
             || !Schema.sObjectType.Sales_Order__c.fields.Order_Status__c.isCreateable()
+            || !Schema.sObjectType.Sales_Order__c.fields.Inventory_Source__c.isCreateable()
             || !Schema.sObjectType.Order_Item__c.isCreateable()
             || !Schema.sObjectType.Order_Item__c.fields.Product__c.isCreateable()
             || !Schema.sObjectType.Order_Item__c.fields.Quantity__c.isCreateable()) {
@@ -75,7 +76,7 @@ public with sharing class OrderCreationController {
             Partner__c selectedPartner = null;
             if (normalizedCode != null) {
                 List<Partner__c> partners = [
-                    SELECT Id, Discount_Code__c, Discount_Percent__c, Approval_Status__c
+                    SELECT Id, Discount_Code__c, Discount_Percent__c, Approval_Status__c, Active__c
                     FROM Partner__c
                     WHERE Discount_Code__c = :normalizedCode
                     WITH USER_MODE
@@ -83,6 +84,7 @@ public with sharing class OrderCreationController {
                 ];
                 if (partners.size() != 1) throw handled('That partner discount code is invalid.');
                 selectedPartner = partners[0];
+                if (selectedPartner.Active__c != true) throw handled('That partner discount code is inactive.');
                 if (selectedPartner.Approval_Status__c == 'Pending') {
                     throw handled('That partner discount code is awaiting approval. Please try again later.');
                 }
@@ -108,6 +110,7 @@ public with sharing class OrderCreationController {
                 Customer__c=customer.Id,
                 Order_Date__c=Date.today(),
                 Order_Status__c='Draft',
+                Inventory_Source__c='Global_Product_Inventory',
                 Partner__c=selectedPartner == null ? null : selectedPartner.Id,
                 Discount_Code__c=selectedPartner == null ? null : normalizedCode,
                 Discount_Percent__c=selectedPartner == null ? 0 : (selectedPartner.Discount_Percent__c == null ? 0 : selectedPartner.Discount_Percent__c)
