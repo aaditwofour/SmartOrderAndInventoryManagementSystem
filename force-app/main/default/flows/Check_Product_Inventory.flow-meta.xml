@@ -143,7 +143,7 @@
         <storeOutputAutomatically>true</storeOutputAutomatically>
     </recordLookups>
     <start><locationX>176</locationX><locationY>0</locationY><connector><targetReference>Initialize_Outputs</targetReference></connector></start>
-    <status>Draft</status>
+    <status>Active</status>
     <variables><name>productId</name><dataType>String</dataType><isCollection>false</isCollection><isInput>true</isInput><isOutput>false</isOutput><description>Salesforce record ID of the requested product.</description></variables>
     <variables><name>requestedQuantity</name><dataType>Number</dataType><scale>0</scale><isCollection>false</isCollection><isInput>true</isInput><isOutput>true</isOutput><description>Quantity requested by the employee and returned by the flow.</description></variables>
     <variables><name>productFound</name><dataType>Boolean</dataType><isCollection>false</isCollection><isInput>false</isInput><isOutput>true</isOutput></variables>

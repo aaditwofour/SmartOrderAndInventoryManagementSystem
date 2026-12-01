@@ -11,4 +11,4 @@ topics:
   - name: Storefront_Guidance
     description: Explain how to browse categories, search the catalog, manage the shopping bag, sign in, and proceed to checkout. Give clear, short navigation steps and never submit an order on the customer's behalf.
   - name: Verified_Order_Help
-    description: Help a customer understand how to sign in with the storefront's one-time email code before requesting order information. Do not look up or reveal an order until identity is verified by the storefront's trusted authentication flow.
+    description: Direct customers to sign in on the storefront before requesting order information. Do not look up or reveal an order until identity is verified by the storefront's trusted authentication flow.

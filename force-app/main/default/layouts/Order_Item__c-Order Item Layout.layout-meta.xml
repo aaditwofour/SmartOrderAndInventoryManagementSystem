@@ -14,6 +14,7 @@
             <layoutItems><behavior>Readonly</behavior><field>Name</field></layoutItems>
             <layoutItems><behavior>Readonly</behavior><field>Unit_Price__c</field></layoutItems>
             <layoutItems><behavior>Readonly</behavior><field>Line_Total__c</field></layoutItems>
+            <layoutItems><behavior>Readonly</behavior><field>Discounted_Line_Total__c</field></layoutItems>
         </layoutColumns>
         <style>TwoColumnsTopToBottom</style>
     </layoutSections>

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
+    <label>Smart Order Storefront Catalog Access</label>
+    <description>Read access to the product category used by the storefront catalog.</description>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>Product__c.Category__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+</PermissionSet>

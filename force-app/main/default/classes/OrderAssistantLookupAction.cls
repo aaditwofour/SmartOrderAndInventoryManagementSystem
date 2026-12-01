@@ -89,22 +89,20 @@ public with sharing class OrderAssistantLookupAction {
     }
 
     private static String lookupPendingApprovals() {
-        List<Sales_Order__c> orders = [
-            SELECT Name, Customer__r.Name, Order_Date__c, Order_Total__c
-            FROM Sales_Order__c
+        List<Partner__c> partners = [
+            SELECT Name, Discount_Code__c, Discount_Percent__c
+            FROM Partner__c
             WHERE Approval_Status__c = 'Pending'
             WITH USER_MODE
-            ORDER BY Order_Date__c ASC
+            ORDER BY CreatedDate ASC
             LIMIT 20
         ];
-        if (orders.isEmpty()) return 'There are no pending approvals visible to you.';
+        if (partners.isEmpty()) return 'There are no pending partner discount approvals visible to you.';
 
         List<String> summaries = new List<String>();
-        for (Sales_Order__c orderRecord : orders) {
-            String customerName = orderRecord.Customer__r == null ? 'No customer' : orderRecord.Customer__r.Name;
-            summaries.add(orderRecord.Name + ' for ' + customerName + ', total '
-                + String.valueOf(orderRecord.Order_Total__c) + ', dated '
-                + String.valueOf(orderRecord.Order_Date__c) + '.');
+        for (Partner__c partner : partners) {
+            summaries.add(partner.Name + ' discount code ' + partner.Discount_Code__c + ' at '
+                + String.valueOf(partner.Discount_Percent__c) + '% is awaiting approval.');
         }
         return String.join(summaries, '\n');
     }

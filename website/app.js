@@ -158,10 +158,30 @@ function renderConnection() {
     $('#connectSalesforceButton').classList.toggle('hidden', connected);
     $('#disconnectSalesforceButton').classList.toggle('hidden', !connected);
     $('#refreshOrdersButton').disabled = !connected;
+    $('#refreshAdminRecords').disabled = !connected;
     $('#productForm').querySelectorAll('input,textarea,button').forEach(input => input.disabled = !connected);
+    $('#productUpdateForm').querySelectorAll('input,select,button').forEach(input => input.disabled = !connected);
+    $('#partnerCreateForm').querySelectorAll('input,button').forEach(input => input.disabled = !connected);
     $('#customerLoginHelp').textContent = connected
-        ? 'Sign in with a one-time code sent to the email on your customer account. We’ll use it to fill your checkout details.'
-        : 'Customer sign-in becomes available after the store admin connects Salesforce.';
+        ? 'Sign in to view your saved orders and track their status.'
+        : 'You can browse as a guest. Connect Salesforce to create accounts and place live orders.';
+}
+
+function setCustomerLoginGate(required) {
+    const dialog = $('#customerLoginModal');
+    dialog.classList.toggle('login-required', required);
+    if (!dialog.open) dialog.showModal();
+}
+
+function openCustomerAccount() {
+    setCustomerLoginGate(!state.customerProfile);
+}
+
+function showCustomerAuthView(view) {
+    $('#customerPasswordForm').classList.toggle('hidden', view !== 'sign-in');
+    $('#customerRegistrationForm').classList.toggle('hidden', view !== 'register');
+    setError($('#customerLoginError'));
+    setError($('#customerRegistrationError'));
 }
 
 function renderCustomerProfile() {
@@ -174,6 +194,49 @@ function renderCustomerProfile() {
     if (profile) {
         $('#customerProfileName').textContent = profile.name || 'Customer account';
         $('#customerProfileEmail').textContent = profile.email || '';
+    } else {
+        $('#customerOrderList').innerHTML = '<p class="form-help">Sign in to load your orders.</p>';
+        setError($('#customerOrdersError'));
+    }
+}
+
+function renderCustomerOrders(orders) {
+    const list = $('#customerOrderList');
+    if (!orders.length) {
+        list.innerHTML = '<p class="form-help">No past orders are linked to this account yet.</p>';
+        return;
+    }
+    list.innerHTML = orders.map(order => {
+        const date = order.date ? new Date(`${order.date}T00:00:00`).toLocaleDateString() : 'Date unavailable';
+        const items = (order.items || []).map(item => `<li><span>${html(item.productName)} × ${Number(item.quantity) || 0}</span><strong>${money(item.lineTotal)}</strong></li>`).join('');
+        const status = String(order.status || 'Unknown');
+        const normalized = status.toLowerCase();
+        const steps = ['Submitted', 'Approved', 'Processing', 'Completed'];
+        const exceptional = ['rejected', 'cancelled', 'canceled', 'draft'].includes(normalized);
+        const activeStep = normalized === 'completed' ? 3 : normalized === 'processing' ? 2 : normalized === 'approved' ? 1 : 0;
+        const progress = exceptional
+            ? `<p class="customer-tracking-note">${normalized === 'draft' ? 'This order is still a draft and has not been submitted.' : `This order was ${html(status.toLowerCase())}. Contact us if you need help.`}</p>`
+            : `<ol class="customer-order-progress" aria-label="Order status progress">${steps.map((step, index) => `<li class="${index < activeStep ? 'is-complete' : ''} ${index === activeStep ? 'is-current' : ''}"><span aria-hidden="true">${index < activeStep ? '✓' : index + 1}</span><small>${step}</small></li>`).join('')}</ol><p class="customer-tracking-note">Status: ${html(status)}. Carrier or delivery tracking details aren’t connected yet.</p>`;
+        return `<details class="customer-order-card"><summary><span><strong>${html(order.number)}</strong><small>${html(date)}</small></span><span class="customer-order-summary"><span class="order-status-pill">${html(status)}</span><strong>${money(order.total)}</strong></span></summary><div class="customer-order-meta"><span>Approval: ${html(order.approvalStatus || 'Not available')}</span></div>${progress}${items ? `<ul class="customer-order-items">${items}</ul>` : '<p class="form-help">No line details are available for this order.</p>'}</details>`;
+    }).join('');
+}
+
+async function loadCustomerOrders() {
+    if (!state.customerProfile) return;
+    const list = $('#customerOrderList');
+    const error = $('#customerOrdersError');
+    const button = $('#refreshCustomerOrders');
+    setError(error);
+    list.innerHTML = '<p class="form-help">Loading your past orders…</p>';
+    button.disabled = true;
+    try {
+        const data = await api('/api/customer-orders');
+        renderCustomerOrders(data.orders || []);
+    } catch (err) {
+        list.innerHTML = '';
+        setError(error, err.message);
+    } finally {
+        button.disabled = false;
     }
 }
 
@@ -201,6 +264,7 @@ async function refreshCatalog() {
     renderQuickCategories();
     renderProducts();
     renderCart();
+    renderAdminProductOptions();
 }
 
 function cartStorageKey(email = state.customerProfile?.email) {
@@ -221,6 +285,7 @@ function applySavedCart(items) {
         .map(item => [item.productId, Number(item.quantity)]));
     renderProducts();
     renderCart();
+    renderAdminProductOptions();
 }
 
 async function restoreCustomerProgress(profile) {
@@ -457,8 +522,63 @@ function renderOrderDashboard(data) {
     const rows = data.orders || [];
     $('#orderDashboardRows').innerHTML = rows.length ? rows.map(order => {
         const date = order.date ? new Date(order.date).toLocaleDateString() : '—';
-        return `<tr><td><strong>${html(order.number)}</strong><small>${html(date)}</small></td><td>${html(order.customerName)}</td><td><span class="order-status-pill">${html(order.status)}</span></td><td>${html(order.approvalStatus)}</td><td>${money(order.total)}</td></tr>`;
-    }).join('') : '<tr><td colspan="5">No orders have been placed yet.</td></tr>';
+        const discountNote = order.discountCode ? `<small>${html(order.discountCode)} (${Number(order.discountPercent || 0)}% off)</small>` : '';
+        const actionCell = order.approvalWorkItemAvailable
+            ? `<div class="admin-row-actions"><button type="button" class="button button-light admin-decision-btn" data-order-id="${html(order.id)}" data-decision="Approve">Approve</button><button type="button" class="button button-light admin-decision-btn is-reject" data-order-id="${html(order.id)}" data-decision="Reject">Reject</button></div>`
+            : order.approvalStatus === 'Pending (no active request)'
+                ? '<small>No active Salesforce approval request</small>'
+                : `<small>${html(order.syncStatus || 'Not Synced')}</small>`;
+        return `<tr><td><strong>${html(order.number)}</strong><small>${html(date)}</small></td><td>${html(order.customerName)}</td><td><span class="order-status-pill">${html(order.status)}</span></td><td>${html(order.approvalStatus)}${discountNote}</td><td>${money(order.total)}</td><td>${actionCell}</td></tr>`;
+    }).join('') : '<tr><td colspan="6">No orders have been placed yet.</td></tr>';
+}
+
+function renderAdminProductOptions() {
+    const select = $('#adminProductSelect');
+    if (!select) return;
+    const liveProducts = state.products.filter(product => !String(product.Id).startsWith('preview-'));
+    if (!liveProducts.length) {
+        select.innerHTML = '<option value="">Connect Salesforce to load products</option>';
+        return;
+    }
+    const previous = select.value;
+    select.innerHTML = liveProducts.map(product => `<option value="${html(product.Id)}">${html(product.Name)} (${html(product.Product_Code__c)}) — Stock: ${Number(product.Available_Quantity__c || 0)}</option>`).join('');
+    if (previous && liveProducts.some(product => product.Id === previous)) select.value = previous;
+    syncAdminProductForm();
+}
+
+function syncAdminProductForm() {
+    const select = $('#adminProductSelect');
+    if (!select) return;
+    const selected = state.products.find(product => product.Id === select.value);
+    if (!selected) return;
+    $('#adminEditPrice').value = Number(selected.Unit_Price__c ?? 0);
+    $('#adminEditStock').value = Number(selected.Available_Quantity__c ?? 0);
+    $('#adminEditReorder').value = Number(selected.Reorder_Level__c ?? 0);
+    $('#adminEditActive').value = selected.Active__c === false ? 'false' : 'true';
+}
+
+async function previewCheckoutDiscount() {
+    const preview = $('#checkoutDiscountPreview');
+    const code = $('#checkoutDiscountCode').value.trim();
+    if (!code) {
+        preview.classList.add('hidden');
+        preview.innerHTML = '';
+        return;
+    }
+    const items = [...state.cart].map(([productId, quantity]) => ({ productId, quantity }));
+    if (!items.length) return;
+    preview.classList.remove('hidden');
+    preview.textContent = 'Checking discount code…';
+    try {
+        const result = await api('/api/discounts/validate', {
+            method: 'POST',
+            body: JSON.stringify({ discountCode: code, items })
+        });
+        const approvalNote = result.discountPercent > 40 ? '<small>This partner discount is approved, so your order can be submitted immediately.</small>' : '';
+        preview.innerHTML = `<div><span>${html(result.partnerName)} (${html(result.discountCode)} — ${result.discountPercent}% off)</span><strong>−${money(result.discountAmount)}</strong></div><div><span>Estimated total after discount</span><strong>${money(result.finalTotal)}</strong></div>${approvalNote}`;
+    } catch (error) {
+        preview.innerHTML = `<span class="discount-preview-error">${html(error.message)}</span>`;
+    }
 }
 
 async function loadOrderDashboard() {
@@ -480,12 +600,107 @@ async function loadOrderDashboard() {
     }
 }
 
+const adminRecordColumns = {
+    analytics: [['Status', 'status'], ['Orders', 'orders'], ['Order value', 'value', 'money'], ['Awaiting approval', 'approvals']],
+    inventory: [['Product', 'Name'], ['SKU', 'Product_Code__c'], ['Stock', 'Available_Quantity__c'], ['Reorder at', 'Reorder_Level__c'], ['Unit price', 'Unit_Price__c', 'money'], ['Status', 'Active__c', 'active']],
+    customers: [['Customer', 'Name'], ['Business', 'Business_Name__c'], ['Type', 'Customer_Type__c'], ['Email', 'Email__c'], ['Phone', 'Phone__c']],
+    partners: [['Partner', 'Name'], ['Discount code', 'Discount_Code__c'], ['Discount', 'Discount_Percent__c', 'percent'], ['Email', 'Partner_Email__c'], ['Approval', 'Approval_Status__c', 'partnerApproval']],
+    invoices: [['Invoice', 'Name'], ['Order', 'Sales_Order__r.Name'], ['Date', 'Invoice_Date__c'], ['Amount', 'Invoice_Amount__c', 'money'], ['Sync', 'Sync_Status__c'], ['External reference', 'External_Invoice_ID__c']]
+};
+
+function adminRecordValue(record, column) {
+    const [label, key, format] = column;
+    const value = key === 'Sales_Order__r.Name' ? record.Sales_Order__r?.Name : record[key];
+    if (format === 'money') return money(value || 0);
+    if (format === 'percent') return `${Number(value || 0)}%`;
+    if (format === 'active') return value ? 'Active' : 'Inactive';
+    return value == null || value === '' ? '—' : String(value);
+}
+
+function renderAdminRecordCell(record, column) {
+    if (column[2] !== 'partnerApproval') return html(adminRecordValue(record, column));
+    const status = html(record.Approval_Status__c || 'Pending');
+    if (record.Approval_Status__c !== 'Pending') return status;
+    if (!record.approvalWorkItemAvailable) return `${status}<small>Waiting for Salesforce approval request</small>`;
+    const partnerId = html(record.Id);
+    return `${status}<div class="admin-row-actions"><button type="button" class="button button-light partner-decision-btn" data-partner-id="${partnerId}" data-decision="Approve">Approve</button><button type="button" class="button button-light admin-decision-btn is-reject partner-decision-btn" data-partner-id="${partnerId}" data-decision="Reject">Reject</button></div>`;
+}
+
+function renderAdminRecords(data) {
+    const view = data.view || $('#adminRecordView').value;
+    const columns = adminRecordColumns[view] || [];
+    $('#adminRecordHead').innerHTML = `<tr>${columns.map(([label]) => `<th>${html(label)}</th>`).join('')}</tr>`;
+    const records = data.records || [];
+    $('#adminRecordRows').innerHTML = records.length
+        ? records.map(record => `<tr>${columns.map(column => `<td>${renderAdminRecordCell(record, column)}</td>`).join('')}</tr>`).join('')
+        : `<tr><td colspan="${columns.length || 1}">${view === 'partners' ? 'No partner discount codes yet. Create one below to enable website discounts.' : 'No matching Salesforce records.'}</td></tr>`;
+    const summary = $('#adminRecordSummary');
+    summary.textContent = view === 'inventory'
+        ? `${data.lowStock || 0} active products are at or below their reorder level.`
+        : view === 'analytics'
+            ? `Order status totals from the latest ${records.reduce((total, record) => total + Number(record.orders || 0), 0)} orders.`
+            : view === 'partners'
+                ? `${records.filter(record => record.Approval_Status__c === 'Pending').length} partner discount codes await approval.`
+            : `${records.length} Salesforce records shown.`;
+    $('#partnerCreateForm').classList.toggle('hidden', view !== 'partners');
+}
+
+async function loadAdminRecords() {
+    const key = $('#adminKeyInput').value || sessionStorage.getItem('storeAdminKey') || '';
+    const error = $('#adminRecordsError');
+    const button = $('#refreshAdminRecords');
+    setError(error);
+    if (!key) return setError(error, 'Enter the website admin key above to view Salesforce records.');
+    sessionStorage.setItem('storeAdminKey', key);
+    setBusy(button, true, 'Loading…');
+    try {
+        const view = $('#adminRecordView').value;
+        const data = await api(`/api/admin/records?view=${encodeURIComponent(view)}`, { headers: { 'x-admin-key': key } });
+        renderAdminRecords(data);
+    } catch (err) {
+        setError(error, err.message);
+    } finally {
+        setBusy(button, false, 'Load view');
+    }
+}
+
+async function createPartnerDiscount(event) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const error = $('#partnerCreateError');
+    const button = $('#createPartnerButton');
+    setError(error);
+    const key = $('#adminKeyInput').value || sessionStorage.getItem('storeAdminKey') || '';
+    if (!key) return setError(error, 'Enter the website admin key above first.');
+    const values = Object.fromEntries(new FormData(form).entries());
+    setBusy(button, true, 'Creating…');
+    try {
+        const result = await api('/api/admin/partners', {
+            method: 'POST',
+            headers: { 'x-admin-key': key },
+            body: JSON.stringify({ ...values, discountPercent: Number(values.discountPercent) })
+        });
+        form.reset();
+        form.elements.discountPercent.value = '50';
+        toast(result.approvalStatus === 'Pending'
+            ? `Created ${result.discountCode} (${result.discountPercent}% off). The partner offer is waiting for approval and cannot be used yet.`
+            : `Created ${result.discountCode} (${result.discountPercent}% off).`);
+        await loadAdminRecords();
+    } catch (err) {
+        setError(error, err.message);
+    } finally {
+        setBusy(button, false, 'Create discount');
+    }
+}
+
 function startCheckout() {
     if (!state.status?.connected) {
         toast('Connect Salesforce in Store admin before placing a live order.');
         return;
     }
     if (!state.cart.size) return;
+    $('#checkoutDiscountPreview').classList.add('hidden');
+    $('#checkoutDiscountPreview').innerHTML = '';
     $('#checkoutModal').showModal();
 }
 
@@ -494,7 +709,7 @@ function showOrderResult(result) {
     $('#resultCopy').textContent = 'Your order has been created in Salesforce. We’ll use the details you provided to follow up.';
     $('#resultOrderNumber').textContent = result.orderNumber || 'Submitted';
     $('#resultStatus').textContent = result.status || 'Submitted';
-    $('#resultApproval').textContent = result.approvalStatus || 'Pending';
+    $('#resultApproval').textContent = result.approvalStatus || 'Not Required';
     $('#resultTotal').textContent = money(result.total);
     $('#resultModal').showModal();
 }
@@ -568,51 +783,67 @@ $('#checkoutForm').elements.customerType.addEventListener('change', event => {
     field.querySelector('input').required = business;
 });
 $('#customerSignIn').addEventListener('click', () => {
-    setError($('#customerEmailError'));
-    setError($('#customerCodeError'));
     renderCustomerProfile();
-    $('#customerEmailForm').classList.toggle('hidden', Boolean(state.customerProfile));
-    $('#customerCodeForm').classList.add('hidden');
-    $('#customerLoginModal').showModal();
+    showCustomerAuthView('sign-in');
+    openCustomerAccount();
+    if (state.customerProfile) loadCustomerOrders();
 });
-$('#customerEmailForm').addEventListener('submit', async event => {
-    event.preventDefault();
-    const button = $('#requestCodeButton');
-    setError($('#customerEmailError'));
-    setBusy(button, true, 'Sending code…');
-    try {
-        const email = $('#customerLoginEmail').value.trim();
-        await api('/api/customer-login/request-code', { method: 'POST', body: JSON.stringify({ email }) });
-        $('#customerEmailForm').classList.add('hidden');
-        $('#customerCodeForm').classList.remove('hidden');
-        $('#customerCodeMessage').textContent = `If ${email} belongs to a customer account, a sign-in code has been emailed. It expires in 10 minutes.`;
-        $('#customerLoginCode').focus();
-    } catch (error) { setError($('#customerEmailError'), error.message); }
-    finally { setBusy(button, false, 'Email me a code'); }
+$('#refreshCustomerOrders').addEventListener('click', loadCustomerOrders);
+$('#showRegistrationView').addEventListener('click', () => {
+    $('#customerRegistrationForm').elements.email.value = $('#customerLoginEmail').value.trim();
+    showCustomerAuthView('register');
 });
-$('#customerCodeForm').addEventListener('submit', async event => {
+$('#backToPasswordSignIn').addEventListener('click', () => showCustomerAuthView('sign-in'));
+$('#continueAsGuest').addEventListener('click', () => {
+    setCustomerLoginGate(false);
+    $('#customerLoginModal').close();
+    toast('Continuing as a guest. You can create an account later.');
+});
+$('#customerPasswordForm').addEventListener('submit', async event => {
     event.preventDefault();
-    const button = $('#verifyCodeButton');
-    setError($('#customerCodeError'));
-    setBusy(button, true, 'Verifying…');
+    const button = $('#passwordSignInButton');
+    setError($('#customerLoginError'));
+    setBusy(button, true, 'Signing in…');
     try {
-        const result = await api('/api/customer-login/verify-code', {
+        const result = await api('/api/customer-login/password', {
             method: 'POST',
-            body: JSON.stringify({ email: $('#customerLoginEmail').value.trim(), code: $('#customerLoginCode').value.trim() })
+            body: JSON.stringify({ email: $('#customerLoginEmail').value.trim(), password: $('#customerLoginPassword').value })
         });
         applyCustomerProfile(result.profile);
-        await restoreCustomerProgress(result.profile);
-        $('#customerLoginCode').value = '';
-        $('#customerLoginModal').close();
-        toast('Signed in. Your saved cart and checkout details are ready.');
-    } catch (error) { setError($('#customerCodeError'), error.message); }
-    finally { setBusy(button, false, 'Verify & sign in'); }
+        try { await restoreCustomerProgress(result.profile); }
+        catch { toast('Signed in. Your saved cart could not be restored, but your orders are available.'); }
+        await loadCustomerOrders();
+        $('#customerLoginPassword').value = '';
+        setCustomerLoginGate(false);
+        toast('Signed in. Your past orders and status are ready.');
+    } catch (error) { setError($('#customerLoginError'), error.message); }
+    finally { setBusy(button, false, 'Sign in'); }
 });
-$('#changeLoginEmail').addEventListener('click', () => {
-    $('#customerLoginCode').value = '';
-    $('#customerCodeForm').classList.add('hidden');
-    $('#customerEmailForm').classList.remove('hidden');
-    setError($('#customerCodeError'));
+$('#customerRegistrationForm').addEventListener('submit', async event => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const button = $('#registerCustomerButton');
+    setError($('#customerRegistrationError'));
+    setBusy(button, true, 'Creating account…');
+    try {
+        const result = await api('/api/customer-login/register', {
+            method: 'POST',
+            body: JSON.stringify({
+                name: form.elements.name.value.trim(),
+                email: form.elements.email.value.trim(),
+                phone: form.elements.phone.value.trim(),
+                password: form.elements.password.value
+            })
+        });
+        form.reset();
+        applyCustomerProfile(result.profile);
+        try { await restoreCustomerProgress(result.profile); }
+        catch { /* A new customer has no previously saved cart. */ }
+        await loadCustomerOrders();
+        setCustomerLoginGate(false);
+        toast('Your account is ready.');
+    } catch (error) { setError($('#customerRegistrationError'), error.message); }
+    finally { setBusy(button, false, 'Create account'); }
 });
 $('#customerSignOut').addEventListener('click', async () => {
     clearTimeout(customerCartSaveTimer);
@@ -626,8 +857,12 @@ $('#customerSignOut').addEventListener('click', async () => {
     state.customerProfile = null;
     $('#checkoutForm').reset();
     renderCustomerProfile();
-    $('#customerLoginModal').close();
-    toast('You have signed out.');
+    $('#customerLoginEmail').value = '';
+    $('#customerLoginPassword').value = '';
+    $('#customerRegistrationForm').reset();
+    showCustomerAuthView('sign-in');
+    setCustomerLoginGate(true);
+    toast('You have signed out. Sign in again to continue.');
 });
 $('#adminOpen').addEventListener('click', async () => {
     $('#adminKeyInput').value = sessionStorage.getItem('storeAdminKey') || '';
@@ -635,11 +870,99 @@ $('#adminOpen').addEventListener('click', async () => {
     try {
         state.status = await api('/api/status');
         renderConnection();
-        if (state.status.connected && $('#adminKeyInput').value) await loadOrderDashboard();
+        if (state.status.connected && $('#adminKeyInput').value) await Promise.all([loadOrderDashboard(), loadAdminRecords()]);
     } catch (error) { setError($('#adminError'), error.message); }
 });
 $('#refreshOrdersButton').addEventListener('click', loadOrderDashboard);
-document.querySelectorAll('[data-close]').forEach(button => button.addEventListener('click', () => $('#' + button.dataset.close).close()));
+$('#refreshAdminRecords').addEventListener('click', loadAdminRecords);
+$('#adminRecordView').addEventListener('change', loadAdminRecords);
+$('#partnerCreateForm').addEventListener('submit', createPartnerDiscount);
+$('#applyDiscountButton').addEventListener('click', previewCheckoutDiscount);
+$('#checkoutDiscountCode').addEventListener('change', previewCheckoutDiscount);
+$('#adminProductSelect').addEventListener('change', syncAdminProductForm);
+$('#orderDashboardRows').addEventListener('click', async event => {
+    const button = event.target.closest('.admin-decision-btn');
+    if (!button) return;
+    const key = $('#adminKeyInput').value || sessionStorage.getItem('storeAdminKey') || '';
+    const error = $('#ordersDashboardError');
+    setError(error);
+    if (!key) return setError(error, 'Enter the website admin key above to process approvals.');
+    const orderId = button.dataset.orderId;
+    const decision = button.dataset.decision;
+    setBusy(button, true, `${decision}…`);
+    try {
+        await api(`/api/admin/orders/${encodeURIComponent(orderId)}/decision`, {
+            method: 'POST',
+            headers: { 'x-admin-key': key },
+            body: JSON.stringify({ decision })
+        });
+        toast(`Order ${decision === 'Approve' ? 'approved' : 'rejected'}.`);
+        await Promise.all([loadOrderDashboard(), refreshCatalog()]);
+    } catch (err) {
+        setError(error, err.message);
+    }
+});
+$('#adminRecordRows').addEventListener('click', async event => {
+    const button = event.target.closest('.partner-decision-btn');
+    if (!button) return;
+    const key = $('#adminKeyInput').value || sessionStorage.getItem('storeAdminKey') || '';
+    const error = $('#adminRecordsError');
+    setError(error);
+    if (!key) return setError(error, 'Enter the website admin key above to process partner approvals.');
+    const partnerId = button.dataset.partnerId;
+    const decision = button.dataset.decision;
+    setBusy(button, true, `${decision}…`);
+    try {
+        const result = await api(`/api/admin/partners/${encodeURIComponent(partnerId)}/decision`, {
+            method: 'POST',
+            headers: { 'x-admin-key': key },
+            body: JSON.stringify({ decision })
+        });
+        toast(`Partner discount ${result.discountCode || result.name} ${decision === 'Approve' ? 'approved' : 'rejected'}.`);
+        await loadAdminRecords();
+    } catch (err) {
+        setError(error, err.message);
+    }
+});
+$('#productUpdateForm').addEventListener('submit', async event => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const key = $('#adminKeyInput').value || sessionStorage.getItem('storeAdminKey') || '';
+    const button = $('#updateProductButton');
+    const productId = $('#adminProductSelect').value;
+    setError($('#productUpdateError'));
+    if (!productId) return setError($('#productUpdateError'), 'Select a Salesforce product first.');
+    setBusy(button, true, 'Updating…');
+    try {
+        await api(`/api/admin/products/${encodeURIComponent(productId)}`, {
+            method: 'PATCH',
+            headers: { 'x-admin-key': key },
+            body: JSON.stringify({
+                product: {
+                    unitPrice: Number(form.elements.unitPrice.value),
+                    availableQuantity: Number(form.elements.availableQuantity.value),
+                    reorderLevel: Number(form.elements.reorderLevel.value),
+                    active: form.elements.active.value === 'true'
+                }
+            })
+        });
+        sessionStorage.setItem('storeAdminKey', key);
+        await refreshCatalog();
+        toast('Product inventory and pricing updated in Salesforce.');
+    } catch (error) {
+        setError($('#productUpdateError'), error.message);
+    } finally {
+        setBusy(button, false, 'Update product');
+    }
+});
+document.querySelectorAll('[data-close]').forEach(button => button.addEventListener('click', () => {
+    const dialog = $('#' + button.dataset.close);
+    if (dialog.id === 'customerLoginModal' && dialog.classList.contains('login-required') && !state.customerProfile) return;
+    dialog.close();
+}));
+$('#customerLoginModal').addEventListener('cancel', event => {
+    if ($('#customerLoginModal').classList.contains('login-required') && !state.customerProfile) event.preventDefault();
+});
 
 $('#checkoutForm').addEventListener('submit', async event => {
     event.preventDefault();
@@ -655,6 +978,7 @@ $('#checkoutForm').addEventListener('submit', async event => {
     setBusy(button, true, 'Sending order…');
     try {
         state.requestId = state.requestId || crypto.randomUUID();
+        const submittedEmail = String(form.elements.email.value || '').trim().toLowerCase();
         const result = await api('/api/orders', {
             method: 'POST',
             body: JSON.stringify({ clientRequestId: state.requestId, customer: formData(form), items })
@@ -667,6 +991,9 @@ $('#checkoutForm').addEventListener('submit', async event => {
         scheduleCartSave();
         showOrderResult(result);
         await refreshCatalog();
+        if (state.customerProfile && state.customerProfile.email.toLowerCase() === submittedEmail) {
+            await loadCustomerOrders();
+        }
     } catch (err) { setError(error, err.message); }
     finally { setBusy(button, false, 'Place order'); }
 });
@@ -716,17 +1043,23 @@ $('#productForm').addEventListener('submit', async event => {
 });
 
 async function initialize() {
+    setCustomerLoginGate(true);
+    showCustomerAuthView('sign-in');
     recordPageView();
     try {
         await refreshCatalog();
-        try {
-            const session = await api('/api/customer-login/profile');
-            if (session.profile) {
-                applyCustomerProfile(session.profile);
-                await restoreCustomerProgress(session.profile);
-            }
-        } catch { await restoreGuestCart(); }
-        if (new URLSearchParams(location.search).has('connected')) {
+        let session = null;
+        try { session = await api('/api/customer-login/profile'); }
+        catch { await restoreGuestCart(); }
+        if (session?.profile) {
+            applyCustomerProfile(session.profile);
+            try { await restoreCustomerProgress(session.profile); }
+            catch { toast('Your account is signed in, but the saved cart could not be restored.'); }
+            await loadCustomerOrders();
+            setCustomerLoginGate(false);
+        }
+        const query = new URLSearchParams(location.search);
+        if (query.has('connected')) {
             history.replaceState({}, '', '/');
             toast('Salesforce is connected. Live products are loading.');
         }

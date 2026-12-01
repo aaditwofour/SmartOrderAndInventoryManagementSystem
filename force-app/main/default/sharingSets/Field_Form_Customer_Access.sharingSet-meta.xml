@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<SharingSet xmlns="http://soap.sforce.com/2006/04/metadata">
+    <accessMappings>
+        <accessLevel>Read</accessLevel>
+        <object>Customer__c</object>
+        <objectField>Portal_Contact__c</objectField>
+        <userField>Contact</userField>
+    </accessMappings>
+    <accessMappings>
+        <accessLevel>Read</accessLevel>
+        <object>Sales_Order__c</object>
+        <objectField>Portal_Contact__c</objectField>
+        <userField>Contact</userField>
+    </accessMappings>
+    <description>Read access to each external user's own customer profile and orders by Contact lookup.</description>
+    <name>Field_Form_Customer_Access</name>
+    <profiles>Customer Community Login User</profiles>
+</SharingSet>

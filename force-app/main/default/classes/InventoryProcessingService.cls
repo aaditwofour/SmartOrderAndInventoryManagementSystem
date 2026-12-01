@@ -1,4 +1,6 @@
 public with sharing class InventoryProcessingService {
+    @TestVisible public static Boolean isRestoringInventory = false;
+
     public static void processApprovedOrders(Set<Id> orderIds) {
         if (orderIds == null || orderIds.isEmpty()) return;
 
@@ -76,5 +78,61 @@ public with sharing class InventoryProcessingService {
         }
         if (!productsToUpdate.isEmpty()) update productsToUpdate;
         if (!ordersToUpdate.isEmpty()) update ordersToUpdate;
+    }
+
+    /**
+     * Restores product inventory once when an inventory-processed order is cancelled.
+     */
+    public static void restoreInventoryForCancelledOrders(Set<Id> orderIds) {
+        if (orderIds == null || orderIds.isEmpty()) return;
+
+        List<Sales_Order__c> orders = [
+            SELECT Id, Order_Status__c, Inventory_Processed__c
+            FROM Sales_Order__c
+            WHERE Id IN :orderIds AND Order_Status__c = 'Cancelled' AND Inventory_Processed__c = true
+            FOR UPDATE
+        ];
+        if (orders.isEmpty()) return;
+
+        Set<Id> cancelledOrderIds = new Map<Id, Sales_Order__c>(orders).keySet();
+        List<Order_Item__c> items = [
+            SELECT Id, Sales_Order__c, Product__c, Quantity__c
+            FROM Order_Item__c
+            WHERE Sales_Order__c IN :cancelledOrderIds
+            ORDER BY Sales_Order__c, Product__c, Id
+        ];
+
+        Map<Id, Decimal> quantityToRestoreByProduct = new Map<Id, Decimal>();
+        for (Order_Item__c item : items) {
+            if (item.Product__c == null || item.Quantity__c == null || item.Quantity__c <= 0) continue;
+            Decimal current = quantityToRestoreByProduct.containsKey(item.Product__c)
+                ? quantityToRestoreByProduct.get(item.Product__c)
+                : 0;
+            quantityToRestoreByProduct.put(item.Product__c, current + item.Quantity__c);
+        }
+
+        if (!quantityToRestoreByProduct.isEmpty()) {
+            List<Product__c> lockedProducts = [
+                SELECT Id, Available_Quantity__c
+                FROM Product__c
+                WHERE Id IN :quantityToRestoreByProduct.keySet()
+                FOR UPDATE
+            ];
+            for (Product__c product : lockedProducts) {
+                Decimal existing = product.Available_Quantity__c == null ? 0 : product.Available_Quantity__c;
+                product.Available_Quantity__c = existing + quantityToRestoreByProduct.get(product.Id);
+            }
+            if (!lockedProducts.isEmpty()) update lockedProducts;
+        }
+
+        for (Sales_Order__c orderRecord : orders) {
+            orderRecord.Inventory_Processed__c = false;
+        }
+        isRestoringInventory = true;
+        try {
+            update orders;
+        } finally {
+            isRestoringInventory = false;
+        }
     }
 }

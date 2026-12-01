@@ -6,8 +6,8 @@
     <meta name="theme-color" content="#123a35">
     <meta name="description" content="Browse the catalog, check live stock, and place an order. Orders are managed in Salesforce.">
     <title>Field & Form — Product Store</title>
-    <link rel="stylesheet" href="/styles.css?v=tech-storefront-3">
-    <script src="/app.js?v=storefront-analytics-1" defer></script>
+    <link rel="stylesheet" href="styles.css?v=tech-storefront-password-auth-1">
+    <script src="app.js?v=partner-discount-approval-1" defer></script>
 </head>
 <body>
     <div class="preview-banner hidden" id="previewBanner">
@@ -108,7 +108,9 @@
                 <label class="form-field span-two"><span>Billing address <small>optional</small></span><input name="billingAddress" autocomplete="street-address" maxlength="255" placeholder="Street, city, postal code"></label>
                 <label class="form-field"><span>Customer type</span><select name="customerType"><option value="Individual">Individual</option><option value="Business">Business</option></select></label>
                 <label class="form-field span-two hidden" id="businessNameField"><span>Business name</span><input name="businessName" autocomplete="organization" maxlength="120" placeholder="Your company name" disabled></label>
+                <label class="form-field span-two"><span>Partner discount code <small>optional</small></span><div class="inline-field-action"><input name="discountCode" id="checkoutDiscountCode" maxlength="40" autocomplete="off" placeholder="Enter partner code"><button class="button button-light" id="applyDiscountButton" type="button">Apply</button></div></label>
             </div>
+            <div class="checkout-discount-preview hidden" id="checkoutDiscountPreview" aria-live="polite"></div>
             <div class="privacy-note"><span>↗</span><p>Your order details are sent securely to Salesforce to create the customer, order, and order items.</p></div>
             <p class="form-error hidden" id="checkoutError" role="alert"></p>
             <div class="modal-actions"><button class="button button-light" type="button" data-close="checkoutModal">Back to bag</button><button class="button button-dark" id="placeOrderButton" type="submit">Place order <span>↗</span></button></div>
@@ -116,25 +118,36 @@
     </dialog>
 
     <dialog class="modal customer-login-modal" id="customerLoginModal">
+        <div class="customer-login-content">
         <div class="modal-header"><div><p class="eyebrow">YOUR FIELD &amp; FORM ACCOUNT</p><h2 id="customerLoginTitle">Sign in</h2></div><button class="close-button" type="button" data-close="customerLoginModal" aria-label="Close sign in">×</button></div>
-        <p class="modal-intro" id="customerLoginHelp">Sign in with a one-time code sent to the email on your customer account. We’ll use it to fill your checkout details.</p>
+        <p class="modal-intro" id="customerLoginHelp">Sign in to view your past orders and track their status.</p>
         <div id="customerSignedOutView">
-            <form id="customerEmailForm">
-                <label class="form-field"><span>Email address</span><input id="customerLoginEmail" type="email" required maxlength="120" autocomplete="email" placeholder="you@example.com"></label>
-                <p class="form-error hidden" id="customerEmailError" role="alert"></p>
-                <div class="modal-actions"><span></span><button class="button button-dark" id="requestCodeButton" type="submit">Email me a code <span>↗</span></button></div>
+            <form id="customerPasswordForm">
+                <label class="form-field"><span>Email address</span><input id="customerLoginEmail" type="email" required maxlength="120" autocomplete="username" placeholder="you@example.com"></label>
+                <label class="form-field"><span>Password</span><input id="customerLoginPassword" type="password" required maxlength="128" autocomplete="current-password" placeholder="Your password"></label>
+                <p class="form-error hidden" id="customerLoginError" role="alert"></p>
+                <div class="modal-actions"><button class="button button-light" id="showRegistrationView" type="button">Create account</button><button class="button button-dark" id="passwordSignInButton" type="submit">Sign in <span>↗</span></button></div>
             </form>
-            <form id="customerCodeForm" class="hidden">
-                <p class="form-help" id="customerCodeMessage">Enter the six-digit sign-in code sent to your email.</p>
-                <label class="form-field"><span>One-time code</span><input id="customerLoginCode" inputmode="numeric" autocomplete="one-time-code" required pattern="[0-9]{6}" maxlength="6" placeholder="123456"></label>
-                <p class="form-error hidden" id="customerCodeError" role="alert"></p>
-                <div class="modal-actions"><button class="button button-light" id="changeLoginEmail" type="button">Change email</button><button class="button button-dark" id="verifyCodeButton" type="submit">Verify &amp; sign in <span>↗</span></button></div>
+            <form id="customerRegistrationForm" class="hidden">
+                <label class="form-field"><span>Full name</span><input name="name" required maxlength="120" autocomplete="name" placeholder="Your name"></label>
+                <label class="form-field"><span>Email address</span><input name="email" type="email" required maxlength="120" autocomplete="email" placeholder="you@example.com"></label>
+                <label class="form-field"><span>Phone <small>(optional for new customers)</small></span><input name="phone" type="tel" maxlength="40" autocomplete="tel" placeholder="Your phone number"></label>
+                <label class="form-field"><span>Password <small>(10 characters minimum)</small></span><input name="password" type="password" required minlength="10" maxlength="128" autocomplete="new-password" placeholder="Create a password"></label>
+                <p class="form-error hidden" id="customerRegistrationError" role="alert"></p>
+                <div class="modal-actions"><button class="button button-light" id="backToPasswordSignIn" type="button">Back to sign in</button><button class="button button-dark" id="registerCustomerButton" type="submit">Create account <span>↗</span></button></div>
             </form>
+            <button class="guest-login-button" id="continueAsGuest" type="button">Continue as guest</button>
         </div>
         <div class="customer-signed-in hidden" id="customerSignedInView">
             <div class="admin-connection-card"><span class="admin-connection-dot is-connected"></span><div><strong id="customerProfileName"></strong><small id="customerProfileEmail"></small></div></div>
             <p class="form-help">Your saved customer details will fill checkout automatically.</p>
+            <section class="customer-order-history" aria-labelledby="customerOrdersTitle">
+                <div class="customer-orders-heading"><div><p class="eyebrow">YOUR ACCOUNT</p><h3 id="customerOrdersTitle">Past orders</h3></div><button class="button button-light" id="refreshCustomerOrders" type="button">Refresh</button></div>
+                <p class="form-error hidden" id="customerOrdersError" role="alert"></p>
+                <div class="customer-order-list" id="customerOrderList" aria-live="polite"><p class="form-help">Sign in to load your orders.</p></div>
+            </section>
             <div class="modal-actions"><button class="button button-light" id="customerSignOut" type="button">Sign out</button><button class="button button-dark" type="button" data-close="customerLoginModal">Continue shopping</button></div>
+        </div>
         </div>
     </dialog>
 
@@ -151,18 +164,48 @@
             <p class="form-help">Recent orders and active order totals. Customer names are visible to the store admin only.</p>
             <div class="order-metrics hidden" id="orderMetrics">
                 <div><span>Active orders</span><strong id="activeOrderCount">0</strong></div>
-                <div><span>Awaiting approval</span><strong id="approvalOrderCount">0</strong></div>
+                <div><span>Partner discounts awaiting approval</span><strong id="approvalOrderCount">0</strong></div>
                 <div><span>Processing</span><strong id="processingOrderCount">0</strong></div>
                 <div><span>Active order value</span><strong id="activeOrderValue">₹0</strong></div>
             </div>
             <p class="form-error hidden" id="ordersDashboardError" role="alert"></p>
             <div class="order-table-wrap">
                 <table class="order-dashboard-table">
-                    <thead><tr><th>Order</th><th>Customer</th><th>Status</th><th>Approval</th><th>Total</th></tr></thead>
-                    <tbody id="orderDashboardRows"><tr><td colspan="5">Enter the website admin key, connect Salesforce, then refresh orders.</td></tr></tbody>
+                    <thead><tr><th>Order</th><th>Customer</th><th>Status</th><th>Approval</th><th>Total</th><th>Action</th></tr></thead>
+                    <tbody id="orderDashboardRows"><tr><td colspan="6">Enter the website admin key, connect Salesforce, then refresh orders.</td></tr></tbody>
                 </table>
             </div>
         </section>
+        <section class="admin-records-dashboard" aria-labelledby="adminRecordsTitle">
+            <div class="admin-orders-heading"><div><p class="eyebrow">SALESFORCE WORKSPACE</p><h3 id="adminRecordsTitle">Customers, discounts &amp; invoices</h3></div><button class="button button-light" id="refreshAdminRecords" type="button">Load view</button></div>
+            <div class="admin-record-controls">
+                <label class="form-field"><span>Workspace view</span><select id="adminRecordView"><option value="analytics">Sales analytics</option><option value="inventory">Inventory &amp; low stock</option><option value="customers">Customers</option><option value="partners">Partner discounts</option><option value="invoices">Invoices &amp; sync</option></select></label>
+                <p class="form-error hidden" id="adminRecordsError" role="alert"></p>
+            </div>
+            <div class="admin-record-summary" id="adminRecordSummary" aria-live="polite"></div>
+            <div class="order-table-wrap"><table class="order-dashboard-table"><thead id="adminRecordHead"></thead><tbody id="adminRecordRows"><tr><td>Choose a view and load Salesforce records.</td></tr></tbody></table></div>
+            <form id="partnerCreateForm" class="form-grid admin-partner-form hidden">
+                <p class="eyebrow span-two">CREATE A PARTNER DISCOUNT</p>
+                <label class="form-field"><span>Partner name</span><input name="name" required maxlength="80" placeholder="Demo partner"></label>
+                <label class="form-field"><span>Contact email <small>optional</small></span><input name="email" type="email" maxlength="120" placeholder="partner@example.com"></label>
+                <label class="form-field"><span>Discount code</span><input name="discountCode" required maxlength="40" pattern="[A-Za-z0-9-]{3,40}" placeholder="TEST50"></label>
+                <label class="form-field"><span>Discount percent</span><input name="discountPercent" type="number" min="0.01" max="100" step="0.01" required value="50"></label>
+                <p class="form-error hidden span-two" id="partnerCreateError" role="alert"></p>
+                <div class="modal-actions span-two"><span></span><button class="button button-dark" type="submit" id="createPartnerButton">Create discount <span>↗</span></button></div>
+            </form>
+        </section>
+        <div class="admin-divider"></div>
+        <div class="modal-header admin-products-heading"><div><p class="eyebrow">INVENTORY &amp; PRICING</p><h3>Restock or update product</h3></div></div>
+        <p class="form-help">Adjust stock, unit price, or reorder level on an existing Salesforce product.</p>
+        <form id="productUpdateForm" class="form-grid admin-product-form">
+            <label class="form-field span-two"><span>Select product</span><select id="adminProductSelect" name="productId"><option value="">Connect Salesforce to load products</option></select></label>
+            <label class="form-field"><span>Unit price</span><input id="adminEditPrice" name="unitPrice" type="number" min="0" step="0.01" required placeholder="0.00"></label>
+            <label class="form-field"><span>Available quantity</span><input id="adminEditStock" name="availableQuantity" type="number" min="0" step="1" required placeholder="0"></label>
+            <label class="form-field"><span>Reorder level</span><input id="adminEditReorder" name="reorderLevel" type="number" min="0" step="1" required placeholder="0"></label>
+            <label class="form-field"><span>Status</span><select id="adminEditActive" name="active"><option value="true">Active</option><option value="false">Inactive</option></select></label>
+            <p class="form-error hidden span-two" id="productUpdateError" role="alert"></p>
+            <div class="modal-actions span-two"><span></span><button class="button button-dark" type="submit" id="updateProductButton">Update product <span>↗</span></button></div>
+        </form>
         <div class="admin-divider"></div>
         <div class="modal-header admin-products-heading"><div><p class="eyebrow">CATALOG MANAGEMENT</p><h3>Add a product</h3></div></div>
         <p class="form-help">Products created here are saved to the connected Salesforce catalog.</p>

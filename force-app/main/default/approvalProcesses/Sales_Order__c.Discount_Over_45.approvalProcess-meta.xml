@@ -1,0 +1,51 @@
+﻿<?xml version="1.0" encoding="UTF-8"?>
+<ApprovalProcess xmlns="http://soap.sforce.com/2006/04/metadata">
+  <active>false</active>
+  <allowRecall>true</allowRecall>
+  <allowedSubmitters>
+    <type>allInternalUsers</type>
+  </allowedSubmitters>
+  <approvalPageFields>
+    <field>Name</field>
+    <field>Customer__c</field>
+    <field>Partner__c</field>
+    <field>Discount_Code__c</field>
+    <field>Discount_Percent__c</field>
+    <field>Order_Total__c</field>
+  </approvalPageFields>
+  <entryCriteria>
+    <formula>Discount_Percent__c &gt; 40</formula>
+  </entryCriteria>
+  <finalApprovalActions>
+    <action>
+      <name>Set_Discount_Approved</name>
+      <type>FieldUpdate</type>
+    </action>
+  </finalApprovalActions>
+  <finalRejectionActions>
+    <action>
+      <name>Set_Discount_Rejected</name>
+      <type>FieldUpdate</type>
+    </action>
+  </finalRejectionActions>
+  <finalApprovalRecordLock>false</finalApprovalRecordLock>
+  <finalRejectionRecordLock>false</finalRejectionRecordLock>
+  <label>Legacy Order Discount</label>
+  <recordEditability>AdminOnly</recordEditability>
+  <showApprovalHistory>true</showApprovalHistory>
+  <approvalStep>
+    <allowDelegate>false</allowDelegate>
+    <assignedApprover>
+      <approver>
+        <name>aadityajsf.eaaf3bf2d681@agentforce.com</name>
+        <type>user</type>
+      </approver>
+      <whenMultipleApprovers>FirstResponse</whenMultipleApprovers>
+    </assignedApprover>
+    <label>Salesforce Admin Review</label>
+    <name>Salesforce_Admin_Review</name>
+    <rejectBehavior>
+      <type>RejectRequest</type>
+    </rejectBehavior>
+  </approvalStep>
+</ApprovalProcess>

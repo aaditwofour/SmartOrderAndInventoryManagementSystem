@@ -9,7 +9,7 @@ public with sharing class OrderItemHandler {
         }
 
         Map<Id, Sales_Order__c> orders = new Map<Id, Sales_Order__c>([
-            SELECT Id, Order_Status__c FROM Sales_Order__c WHERE Id IN :orderIds
+            SELECT Id, Order_Status__c, Discount_Percent__c FROM Sales_Order__c WHERE Id IN :orderIds
         ]);
         for (Order_Item__c item : records) {
             Sales_Order__c parentOrder = orders.get(item.Sales_Order__c);
@@ -22,8 +22,9 @@ public with sharing class OrderItemHandler {
             SELECT Id, Unit_Price__c, Active__c FROM Product__c WHERE Id IN :productIds
         ]);
         for (Order_Item__c item : records) {
+            Sales_Order__c parentOrder = orders.get(item.Sales_Order__c);
             Product__c product = products.get(item.Product__c);
-            if (product == null) {
+            if (product == null || parentOrder == null) {
                 item.addError('Select a product.');
                 continue;
             }
@@ -34,7 +35,10 @@ public with sharing class OrderItemHandler {
             if (item.Unit_Price__c == null || productChanged) item.Unit_Price__c = product.Unit_Price__c;
             if (item.Unit_Price__c == null || item.Unit_Price__c < 0) {
                 item.addError('A valid unit price is required.');
+                continue;
             }
+            Decimal discount = parentOrder.Discount_Percent__c == null ? 0 : parentOrder.Discount_Percent__c;
+            item.Discounted_Line_Total__c = (item.Quantity__c * item.Unit_Price__c * (1 - discount / 100)).setScale(2);
         }
     }
 }

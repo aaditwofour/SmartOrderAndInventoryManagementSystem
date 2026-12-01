@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Queue xmlns="http://soap.sforce.com/2006/04/metadata">
+    <doesIncludeBosses>false</doesIncludeBosses>
+    <email>discount-approval-queue@example.com</email>
+    <fullName>Discount_Approval_Queue</fullName>
+    <name>Discount Approval Queue</name>
+    <queueSobject><sobjectType>Sales_Order__c</sobjectType></queueSobject>
+</Queue>

@@ -1,43 +1,36 @@
-<?xml version='1.0' encoding='UTF-8'?>
+﻿<?xml version="1.0" encoding="UTF-8"?>
 <CustomApplication xmlns="http://soap.sforce.com/2006/04/metadata">
-    <actionOverrides>
-        <actionName>Tab</actionName>
-        <comment>Assign the Field &amp; Form Home page with its inventory assistant.</comment>
-        <content>Home_Page_Default</content>
-        <formFactor>Large</formFactor>
-        <pageOrSobjectType>standard-home</pageOrSobjectType>
-        <type>Flexipage</type>
-    </actionOverrides>
-    <formFactors>Small</formFactors>
-    <formFactors>Medium</formFactors>
-    <formFactors>Large</formFactors>
-    <isNavAutoTempTabsDisabled>false</isNavAutoTempTabsDisabled>
-    <isNavPersonalizationDisabled>true</isNavPersonalizationDisabled>
-    <isNavTabPersistenceDisabled>false</isNavTabPersistenceDisabled>
-    <isOmniPinnedViewEnabled>false</isOmniPinnedViewEnabled>
-    <label>Field and Form</label>
-    <navType>Standard</navType>
-    <tabs>standard-home</tabs>
-    <tabs>standard-Opportunity</tabs>
-    <tabs>standard-Lead</tabs>
-    <tabs>standard-Task</tabs>
-    <tabs>standard-File</tabs>
-    <tabs>standard-Account</tabs>
-    <tabs>standard-Contact</tabs>
-    <tabs>standard-Campaign</tabs>
-    <tabs>standard-Dashboard</tabs>
-    <tabs>standard-report</tabs>
-    <tabs>standard-Feed</tabs>
-    <tabs>standard-CollaborationGroup</tabs>
-    <tabs>standard-Event</tabs>
-    <tabs>standard-OtherUserProfile</tabs>
-    <tabs>standard-Case</tabs>
-    <tabs>Product__c</tabs>
-    <tabs>Order_Entry</tabs>
-    <tabs>Inventory_Dashboard</tabs>
-    <tabs>standard-Forecasting3</tabs>
-    <tabs>Customer__c</tabs>
-    <tabs>Sales_Order__c</tabs>
-    <uiType>Lightning</uiType>
-    <utilityBar>LightningSales_UtilityBar</utilityBar>
+  <formFactors>Small</formFactors>
+  <formFactors>Medium</formFactors>
+  <formFactors>Large</formFactors>
+  <isNavAutoTempTabsDisabled>false</isNavAutoTempTabsDisabled>
+  <isNavPersonalizationDisabled>true</isNavPersonalizationDisabled>
+  <isNavTabPersistenceDisabled>false</isNavTabPersistenceDisabled>
+  <isOmniPinnedViewEnabled>false</isOmniPinnedViewEnabled>
+  <label>Field and Form</label>
+  <navType>Standard</navType>
+  <tabs>standard-home</tabs>
+  <tabs>standard-Opportunity</tabs>
+  <tabs>standard-Lead</tabs>
+  <tabs>standard-Task</tabs>
+  <tabs>standard-File</tabs>
+  <tabs>standard-Account</tabs>
+  <tabs>standard-Contact</tabs>
+  <tabs>standard-Campaign</tabs>
+  <tabs>standard-Dashboard</tabs>
+  <tabs>standard-report</tabs>
+  <tabs>standard-Feed</tabs>
+  <tabs>standard-CollaborationGroup</tabs>
+  <tabs>standard-Event</tabs>
+  <tabs>standard-OtherUserProfile</tabs>
+  <tabs>standard-Case</tabs>
+  <tabs>standard-ProcessInstanceWorkitem</tabs>
+  <tabs>Product__c</tabs>
+  <tabs>Order_Entry</tabs>
+  <tabs>Inventory_Dashboard</tabs>
+  <tabs>standard-Forecasting3</tabs>
+  <tabs>Customer__c</tabs>
+  <tabs>Sales_Order__c</tabs>
+  <uiType>Lightning</uiType>
+  <utilityBar>LightningSales_UtilityBar</utilityBar>
 </CustomApplication>

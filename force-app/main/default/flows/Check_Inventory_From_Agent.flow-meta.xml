@@ -1,0 +1,157 @@
+﻿<?xml version="1.0" encoding="UTF-8"?>
+<Flow xmlns="http://soap.sforce.com/2006/04/metadata">
+  <apiVersion>68.0</apiVersion>
+  <areMetricsLoggedToDataCloud>false</areMetricsLoggedToDataCloud>
+  <assignments>
+    <description>Assigns product field values from Get_Product record to flow variables: Available_Quantity__c to varAvailableQuantity, Reorder_Level__c to varReorderLevel, and Unit_Price__c to varUnitPrice</description>
+    <name>Assign_Product_Values</name>
+    <label>Assign Product Values</label>
+    <locationX>0</locationX>
+    <locationY>0</locationY>
+    <assignmentItems>
+      <assignToReference>varAvailableQuantity</assignToReference>
+      <operator>Assign</operator>
+      <value>
+        <elementReference>Get_Product.Available_Quantity__c</elementReference>
+      </value>
+    </assignmentItems>
+    <assignmentItems>
+      <assignToReference>varReorderLevel</assignToReference>
+      <operator>Assign</operator>
+      <value>
+        <elementReference>Get_Product.Reorder_Level__c</elementReference>
+      </value>
+    </assignmentItems>
+    <assignmentItems>
+      <assignToReference>varUnitPrice</assignToReference>
+      <operator>Assign</operator>
+      <value>
+        <elementReference>Get_Product.Unit_Price__c</elementReference>
+      </value>
+    </assignmentItems>
+    <connector>
+      <targetReference>END_ELEMENT_4</targetReference>
+    </connector>
+  </assignments>
+  <decisions>
+    <description>Decision element to check if a product was found by evaluating if Get_Product returned a record (Get_Product.Id is not null). Routes to assignment if product exists, or directly to end if not found.</description>
+    <name>Check_Product_Found</name>
+    <label>Check Product Found</label>
+    <locationX>0</locationX>
+    <locationY>0</locationY>
+    <defaultConnector>
+      <targetReference>END_ELEMENT_3</targetReference>
+    </defaultConnector>
+    <defaultConnectorLabel>Product Not Found</defaultConnectorLabel>
+    <rules>
+      <name>Product_Found</name>
+      <conditionLogic>and</conditionLogic>
+      <conditions>
+        <leftValueReference>Get_Product.Id</leftValueReference>
+        <operator>IsNull</operator>
+        <rightValue>
+          <booleanValue>false</booleanValue>
+        </rightValue>
+      </conditions>
+      <connector>
+        <targetReference>Assign_Product_Values</targetReference>
+      </connector>
+      <label>Product Found</label>
+    </rules>
+  </decisions>
+  <ends>
+    <name>END_ELEMENT_3</name>
+    <locationX>0</locationX>
+    <locationY>0</locationY>
+  </ends>
+  <ends>
+    <name>END_ELEMENT_4</name>
+    <locationX>0</locationX>
+    <locationY>0</locationY>
+  </ends>
+  <environments>Default</environments>
+  <interviewLabel>Check Inventory From Agent {!$Flow.CurrentDateTime}</interviewLabel>
+  <label>Check Inventory From Agent</label>
+  <processMetadataValues>
+    <name>BuilderType</name>
+    <value>
+      <stringValue>LightningFlowBuilder</stringValue>
+    </value>
+  </processMetadataValues>
+  <processMetadataValues>
+    <name>CanvasMode</name>
+    <value>
+      <stringValue>AUTO_LAYOUT_CANVAS</stringValue>
+    </value>
+  </processMetadataValues>
+  <processMetadataValues>
+    <name>OriginBuilderType</name>
+    <value>
+      <stringValue>LightningFlowBuilder</stringValue>
+    </value>
+  </processMetadataValues>
+  <processType>AutoLaunchedFlow</processType>
+  <recordLookups>
+    <name>Get_Product</name>
+    <label>Get Product</label>
+    <locationX>0</locationX>
+    <locationY>0</locationY>
+    <assignNullValuesIfNoRecordsFound>false</assignNullValuesIfNoRecordsFound>
+    <connector>
+      <targetReference>Check_Product_Found</targetReference>
+    </connector>
+    <filterLogic>and</filterLogic>
+    <filters>
+      <field>Name</field>
+      <operator>Contains</operator>
+      <value>
+        <elementReference>varProductName</elementReference>
+      </value>
+    </filters>
+    <getFirstRecordOnly>true</getFirstRecordOnly>
+    <object>Product__c</object>
+    <storeOutputAutomatically>true</storeOutputAutomatically>
+  </recordLookups>
+  <start>
+    <locationX>0</locationX>
+    <locationY>0</locationY>
+    <connector>
+      <targetReference>Get_Product</targetReference>
+    </connector>
+  </start>
+  <status>Active</status>
+  <variables>
+    <description>Output variable to store the Available Quantity field value from the retrieved Product record. This variable is populated by the Assign_Product_Values assignment element and returned to the calling agent.</description>
+    <name>varAvailableQuantity</name>
+    <dataType>Number</dataType>
+    <isCollection>false</isCollection>
+    <isInput>false</isInput>
+    <isOutput>true</isOutput>
+    <scale>2</scale>
+  </variables>
+  <variables>
+    <name>varProductName</name>
+    <dataType>String</dataType>
+    <isCollection>false</isCollection>
+    <isInput>true</isInput>
+    <isOutput>false</isOutput>
+  </variables>
+  <variables>
+    <description>Output variable to store the Reorder Level value from the retrieved Product record. This variable is populated by the Assign_Product_Values assignment element when a product is found.</description>
+    <name>varReorderLevel</name>
+    <dataType>Number</dataType>
+    <isCollection>false</isCollection>
+    <isInput>false</isInput>
+    <isOutput>true</isOutput>
+    <scale>2</scale>
+  </variables>
+  <variables>
+    <description>Output variable to store the Unit Price of the retrieved product. This variable is populated by the Assign_Product_Values assignment element when a product is found, and returned to the calling agent.</description>
+    <name>varUnitPrice</name>
+    <dataType>Number</dataType>
+    <isCollection>false</isCollection>
+    <isInput>false</isInput>
+    <isOutput>true</isOutput>
+    <scale>2</scale>
+  </variables>
+</Flow>

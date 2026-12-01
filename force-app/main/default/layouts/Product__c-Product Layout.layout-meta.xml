@@ -16,6 +16,7 @@
             <layoutItems><behavior>Edit</behavior><field>Reorder_Level__c</field></layoutItems>
             <layoutItems><behavior>Edit</behavior><field>Active__c</field></layoutItems>
             <layoutItems><behavior>Readonly</behavior><field>Low_Stock__c</field></layoutItems>
+            <layoutItems><behavior>Readonly</behavior><field>Website_Product_ID__c</field></layoutItems>
             <layoutItems><behavior>Edit</behavior><field>OwnerId</field></layoutItems>
         </layoutColumns>
         <style>TwoColumnsTopToBottom</style>

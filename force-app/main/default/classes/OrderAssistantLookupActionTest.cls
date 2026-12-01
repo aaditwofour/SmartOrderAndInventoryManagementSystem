@@ -10,9 +10,13 @@ private class OrderAssistantLookupActionTest {
         insert customer;
         Sales_Order__c orderRecord = new Sales_Order__c(
             Customer__c=customer.Id, Order_Date__c=Date.today(),
-            Order_Status__c='Draft'
+            Order_Status__c='Draft', Discount_Percent__c=0
         );
         insert orderRecord;
+        Partner__c pendingPartner = new Partner__c(
+            Name='Assistant Approval Partner', Discount_Code__c='ASST50', Discount_Percent__c=50
+        );
+        insert pendingPartner;
         Product__c approvalProduct = new Product__c(
             Name='Assistant Approval Product', Product_Code__c='ASST-APR',
             Unit_Price__c=60000, Available_Quantity__c=10, Reorder_Level__c=1, Active__c=true
@@ -21,7 +25,9 @@ private class OrderAssistantLookupActionTest {
         insert new Order_Item__c(Sales_Order__c=orderRecord.Id, Product__c=approvalProduct.Id, Quantity__c=2);
         orderRecord.Order_Status__c='Submitted';
         update orderRecord;
-        orderRecord = [SELECT Id, Name FROM Sales_Order__c WHERE Id=:orderRecord.Id];
+        orderRecord = [SELECT Id, Name, Order_Status__c, Approval_Status__c FROM Sales_Order__c WHERE Id=:orderRecord.Id];
+        System.assertEquals('Not Required', orderRecord.Approval_Status__c, 'Customer orders should not wait for partner discount approval.');
+        System.assertEquals('Processing', orderRecord.Order_Status__c);
         Invoice__c invoiceRecord = new Invoice__c(
             Sales_Order__c=orderRecord.Id, External_Invoice_ID__c='EXT-INV-ASYNC-1',
             Sync_Status__c='Synced', Invoice_Amount__c=800, Invoice_Date__c=Date.today()
@@ -38,14 +44,11 @@ private class OrderAssistantLookupActionTest {
             requests.add(request);
         }
 
-        Test.startTest();
         List<OrderAssistantLookupAction.Response> results=OrderAssistantLookupAction.execute(requests);
-        Test.stopTest();
-
         System.assertEquals(4, results.size());
         System.assert(results[0].resultText.contains('3 available'));
-        System.assert(results[1].resultText.contains(orderRecord.Name));
-        System.assert(results[2].resultText.contains('Submitted'));
+        System.assert(results[1].resultText.contains('ASST50'));
+        System.assert(results[2].resultText.contains('Processing'));
         System.assert(results[3].resultText.contains('EXT-INV-ASYNC-1'));
 
         OrderAssistantLookupAction.Request authorized = new OrderAssistantLookupAction.Request();
@@ -59,7 +62,7 @@ private class OrderAssistantLookupActionTest {
         List<OrderAssistantLookupAction.Response> customerResults = OrderAssistantLookupAction.execute(
             new List<OrderAssistantLookupAction.Request>{authorized, unauthorized}
         );
-        System.assert(customerResults[0].resultText.contains('Submitted'));
+        System.assert(customerResults[0].resultText.contains('Processing'));
         System.assert(customerResults[1].resultText.contains('No matching order'));
     }
 

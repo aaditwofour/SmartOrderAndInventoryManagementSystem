@@ -1,13 +1,28 @@
-import { LightningElement } from 'lwc';
+import { LightningElement, wire } from 'lwc';
 import { NavigationMixin } from 'lightning/navigation';
 import { ShowToastEvent } from 'lightning/platformShowToastEvent';
 import createOrder from '@salesforce/apex/OrderCreationController.createOrder';
+import getPartnerDiscounts from '@salesforce/apex/OrderCreationController.getPartnerDiscounts';
 
 export default class OrderCreator extends NavigationMixin(LightningElement) {
     customerId;
+    discountCode = '';
+    partnerOptions = [{ label: 'No partner discount', value: '' }];
     lines = [{ key: 1, productId: null, quantity: 1 }];
     nextKey = 2;
     isBusy = false;
+
+    @wire(getPartnerDiscounts)
+    wiredPartners({ data }) {
+        if (!data) return;
+        this.partnerOptions = [
+            { label: 'No partner discount', value: '' },
+            ...data.map((partner) => ({
+                label: `${partner.name} (${partner.discountCode} — ${partner.discountPercent || 0}% off)`,
+                value: partner.discountCode
+            }))
+        ];
+    }
 
     get isOnlyLine() {
         return this.lines.length === 1;
@@ -19,6 +34,14 @@ export default class OrderCreator extends NavigationMixin(LightningElement) {
 
     handleCustomerChange(event) {
         this.customerId = event.detail.recordId;
+    }
+
+    handlePartnerSelect(event) {
+        this.discountCode = event.detail.value || '';
+    }
+
+    handleDiscountCodeChange(event) {
+        this.discountCode = (event.target.value || '').trim().toUpperCase();
     }
 
     handleProductChange(event) {
@@ -48,7 +71,8 @@ export default class OrderCreator extends NavigationMixin(LightningElement) {
         try {
             const orderId = await createOrder({
                 customerId: this.customerId,
-                lines: this.lines.map(({ productId, quantity }) => ({ productId, quantity }))
+                lines: this.lines.map(({ productId, quantity }) => ({ productId, quantity })),
+                discountCode: this.discountCode || null
             });
             this.dispatchEvent(new ShowToastEvent({
                 title: 'Order submitted',

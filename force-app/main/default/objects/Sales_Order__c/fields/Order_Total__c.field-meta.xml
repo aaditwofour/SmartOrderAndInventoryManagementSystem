@@ -4,7 +4,7 @@
     <label>Order Total</label>
     <summaryForeignKey>Order_Item__c.Sales_Order__c</summaryForeignKey>
     <summaryOperation>sum</summaryOperation>
-    <summarizedField>Order_Item__c.Line_Total__c</summarizedField>
+    <summarizedField>Order_Item__c.Discounted_Line_Total__c</summarizedField>
     <required>false</required>
     <type>Summary</type>
 </CustomField>

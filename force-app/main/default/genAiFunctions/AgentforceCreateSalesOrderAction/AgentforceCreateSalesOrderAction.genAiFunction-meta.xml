@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<GenAiFunction xmlns="http://soap.sforce.com/2006/04/metadata">
+    <description>Create and submit a Salesforce sales order after employee confirmation. Salesforce approval and inventory rules apply.</description>
+    <developerName>AgentforceCreateSalesOrderAction</developerName>
+    <invocationTarget>AgentforceCreateSalesOrderAction</invocationTarget>
+    <invocationTargetType>apex</invocationTargetType>
+    <isConfirmationRequired>true</isConfirmationRequired>
+    <isIncludeInProgressIndicator>true</isIncludeInProgressIndicator>
+    <masterLabel>Create Salesforce Sales Order</masterLabel>
+    <progressIndicatorMessage>Creating the Salesforce sales order...</progressIndicatorMessage>
+</GenAiFunction>

@@ -185,6 +185,39 @@ h2 { margin: 0; font-size: clamp(35px,4.3vw,52px); line-height: 1.05; }
 .order-dashboard-table td strong, .order-dashboard-table td small { display: block; }
 .order-dashboard-table td small { margin-top: 3px; color: var(--muted); font-size: 8px; }
 .order-status-pill { padding: 4px 7px; display: inline-block; border-radius: 20px; background: #edf2eb; color: var(--green); font-size: 8px; }
+.customer-order-history { margin: 16px 0 4px; padding-top: 15px; border-top: 1px solid var(--line); }
+  .customer-login-modal.login-required { position: fixed; inset: 0; width: 100vw; max-width: none; height: 100dvh; max-height: none; margin: 0; padding: 24px; display: grid; place-items: center; overflow-y: auto; border: 0; border-radius: 0; background: #f4f4ef; box-shadow: none; }
+  .customer-login-modal.login-required::backdrop { background: #f4f4ef; }
+  .customer-login-content { width: 100%; }
+  .customer-login-modal.login-required .customer-login-content { width: min(480px,100%); padding: 30px; border: 1px solid var(--line); background: var(--paper); box-shadow: 0 20px 60px rgba(17,34,27,.12); }
+  .customer-login-modal.login-required .close-button { display: none; }
+.customer-orders-heading { margin-bottom: 9px; display: flex; align-items: end; justify-content: space-between; gap: 10px; }
+.customer-orders-heading .eyebrow { margin: 0 0 3px; }
+.customer-orders-heading h3 { margin: 0; font: 600 17px var(--display); letter-spacing: -.035em; }
+.customer-orders-heading .button { min-height: 32px; padding: 0 10px; font-size: 9px; }
+.customer-order-list { max-height: 260px; overflow-y: auto; }
+.customer-order-card { margin: 7px 0; padding: 10px 11px; border: 1px solid var(--line); background: #fff; }
+.customer-order-card summary { display: flex; align-items: center; justify-content: space-between; gap: 8px; cursor: pointer; list-style: none; }
+.customer-order-card summary::-webkit-details-marker { display: none; }
+.customer-order-card summary > span:first-child strong, .customer-order-card summary > span:first-child small { display: block; }
+.customer-order-card summary > span:first-child strong { font: 600 11px var(--display); }
+.customer-order-card summary > span:first-child small { margin-top: 3px; color: var(--muted); font-size: 9px; }
+.customer-order-summary { display: flex; flex-direction: column; align-items: end; gap: 5px; }
+.customer-order-summary > strong { font: 600 11px var(--display); }
+.customer-order-meta { margin-top: 8px; color: var(--muted); font-size: 9px; }
+  .customer-order-progress { margin: 13px 0 8px; padding: 0; display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); list-style: none; }
+  .customer-order-progress li { min-width: 0; position: relative; display: flex; flex-direction: column; align-items: center; gap: 5px; color: #8b938c; text-align: center; }
+  .customer-order-progress li:not(:last-child)::after { content: ""; position: absolute; top: 10px; left: calc(50% + 12px); right: calc(-50% + 12px); height: 1px; background: #dfe3dc; }
+  .customer-order-progress li > span { z-index: 1; width: 21px; height: 21px; display: grid; place-items: center; border: 1px solid #d3d9d1; border-radius: 50%; background: #fff; font-size: 9px; }
+  .customer-order-progress li small { font-size: 8px; }
+  .customer-order-progress li.is-complete, .customer-order-progress li.is-current { color: var(--green); }
+  .customer-order-progress li.is-complete > span, .customer-order-progress li.is-current > span { border-color: var(--green); }
+  .customer-order-progress li.is-complete > span { color: white; background: var(--green); }
+  .customer-order-progress li.is-current > span { box-shadow: 0 0 0 3px rgba(41,87,73,.1); }
+  .customer-tracking-note { margin: 7px 0; color: var(--muted); font-size: 9px; line-height: 1.5; }
+.customer-order-items { margin: 8px 0 0; padding: 0; list-style: none; border-top: 1px solid var(--line); }
+.customer-order-items li { padding: 7px 0; display: flex; align-items: start; justify-content: space-between; gap: 10px; border-bottom: 1px solid var(--line); font-size: 9px; }
+.customer-order-items li strong { white-space: nowrap; font-weight: 600; }
 @media (max-width: 680px) { .order-metrics { grid-template-columns: repeat(2,minmax(0,1fr)); } }
 
 @media (max-width: 960px) {
@@ -255,3 +288,28 @@ body { background:#fff; color:var(--ink); font-family:var(--sans); }
 .add-to-bag > span { display:none; }
 .add-to-bag svg { width:17px; height:17px; }
 .product-cart-quantity { position:absolute; top:-6px; right:-6px; min-width:18px; height:18px; padding:0 4px; color:#fff; background:#241b58; border:2px solid #fff; font-size:9px; }
+
+.customer-login-content form { display:grid; gap:13px; }
+.guest-login-button { display:block; width:100%; margin-top:12px; padding:10px 12px; border:0; color:var(--green-2); background:transparent; font:inherit; font-size:12px; font-weight:600; cursor:pointer; }
+.guest-login-button:hover { text-decoration:underline; }
+@media (max-width:680px) {
+    .connection-pill { display:none; }
+    .header-actions { gap:10px; }
+}
+.inline-field-action { display:flex; gap:8px; align-items:stretch; }
+.inline-field-action input { flex:1; }
+.inline-field-action .button { min-height:41px; padding:0 14px; font-size:10px; }
+.checkout-discount-preview { margin:12px 0 0; padding:11px 13px; border:1px solid #d9e2d4; border-radius:4px; background:#f4f7f1; font-size:10px; display:grid; gap:6px; }
+.checkout-discount-preview > div { display:flex; justify-content:space-between; gap:10px; }
+.checkout-discount-preview small { color:var(--muted); font-size:9px; }
+.discount-preview-error { color:#8e3d24; }
+.admin-row-actions { display:flex; gap:6px; }
+.admin-decision-btn { min-height:28px; padding:0 9px; font-size:9px; }
+.admin-decision-btn.is-reject { border-color:#e4c4ba; color:#8e3d24; }
+.admin-records-dashboard { margin-top:26px; }
+.admin-record-controls { display:grid; grid-template-columns:minmax(180px,1fr); gap:8px; margin:12px 0; }
+.admin-record-summary { min-height:22px; margin:6px 0 10px; color:var(--muted); font-size:10px; }
+.admin-partner-form { margin-top:18px; padding:15px; border:1px solid var(--line); background:#fff; }
+.admin-partner-form .eyebrow { margin:0; }
+.admin-records-dashboard .order-table-wrap { max-height:230px; }
+@media (max-width:680px) { .admin-partner-form { grid-template-columns:1fr; } }

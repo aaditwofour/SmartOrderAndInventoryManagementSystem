@@ -1,0 +1,1 @@
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata"><fullName>Escalation_Reason__c</fullName><label>Escalation Reason</label><length>32768</length><visibleLines>4</visibleLines><required>false</required><type>LongTextArea</type></CustomField>

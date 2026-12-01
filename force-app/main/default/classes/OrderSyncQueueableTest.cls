@@ -6,6 +6,7 @@ private class OrderSyncQueueableTest {
             System.assertEquals('callout:OrderSyncMock/orders', request.getEndpoint());
             System.assert(!String.isBlank(request.getHeader('Idempotency-Key')));
             System.assert(request.getBody().contains('salesforceOrderId'));
+            System.assert(request.getBody().contains('discountedLineTotal'));
             HttpResponse response = new HttpResponse();
             response.setStatusCode(201);
             response.setBody('{"externalOrderId":"EXT-100","externalInvoiceId":"INV-100"}');
@@ -105,5 +106,26 @@ private class OrderSyncQueueableTest {
             System.assert(expected.getMessage().contains('invalid'));
         }
         Test.stopTest();
+    }
+
+    @IsTest static void retryOrderSyncRecoversFailedOrder() {
+        Sales_Order__c orderRecord = makeOrder();
+        orderRecord.Order_Status__c='Processing';
+        orderRecord.Inventory_Processed__c=true;
+        orderRecord.Sync_Status__c='Failed';
+        orderRecord.Sync_Error__c='HTTP 503';
+        update orderRecord;
+
+        Test.setMock(HttpCalloutMock.class, new SuccessfulSyncMock());
+        Test.startTest();
+        OrderSyncDispatcher.enabledForTest=true;
+        OrderSyncDispatcher.namedCredentialForTest='OrderSyncMock';
+        OrderSyncDispatcher.retryOrderSync(orderRecord.Id);
+        Test.stopTest();
+
+        Sales_Order__c recovered = [SELECT Sync_Status__c, External_Order_ID__c, Sync_Error__c FROM Sales_Order__c WHERE Id=:orderRecord.Id];
+        System.assertEquals('Synced', recovered.Sync_Status__c);
+        System.assertEquals('EXT-100', recovered.External_Order_ID__c);
+        System.assertEquals(null, recovered.Sync_Error__c);
     }
 }

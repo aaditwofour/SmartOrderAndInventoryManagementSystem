@@ -12,8 +12,9 @@ public without sharing class OrderSyncQueueable implements Queueable, Database.A
 
         List<Sales_Order__c> orders = [
             SELECT Id, Name, Order_Date__c, Order_Total__c, External_Order_ID__c,
+                Discount_Code__c, Discount_Percent__c, Partner__r.Name,
                 Customer__r.Name, Sync_Status__c,
-                (SELECT Id, Product__r.Name, Product__r.Product_Code__c, Quantity__c, Unit_Price__c
+                (SELECT Id, Product__r.Name, Product__r.Product_Code__c, Quantity__c, Unit_Price__c, Discounted_Line_Total__c
                  FROM Order_Items__r ORDER BY Id)
             FROM Sales_Order__c
             WHERE Id IN :orderIds AND Order_Status__c = 'Processing'
@@ -32,6 +33,9 @@ public without sharing class OrderSyncQueueable implements Queueable, Database.A
                     'salesforceOrderId' => String.valueOf(orderRecord.Id),
                     'orderDate' => orderRecord.Order_Date__c,
                     'amount' => orderRecord.Order_Total__c,
+                    'discountCode' => orderRecord.Discount_Code__c,
+                    'discountPercent' => orderRecord.Discount_Percent__c,
+                    'partnerName' => orderRecord.Partner__r == null ? null : orderRecord.Partner__r.Name,
                     'customerName' => orderRecord.Customer__r == null ? null : orderRecord.Customer__r.Name,
                     'items' => new List<Object>()
                 };
@@ -41,7 +45,8 @@ public without sharing class OrderSyncQueueable implements Queueable, Database.A
                         'productName' => item.Product__r == null ? null : item.Product__r.Name,
                         'productCode' => item.Product__r == null ? null : item.Product__r.Product_Code__c,
                         'quantity' => item.Quantity__c,
-                        'unitPrice' => item.Unit_Price__c
+                        'unitPrice' => item.Unit_Price__c,
+                        'discountedLineTotal' => item.Discounted_Line_Total__c
                     });
                 }
 

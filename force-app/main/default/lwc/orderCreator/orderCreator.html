@@ -10,6 +10,27 @@
                 required>
             </lightning-record-picker>
 
+            <div class="slds-grid slds-gutters slds-m-top_small">
+                <div class="slds-col slds-size_6-of-12">
+                    <lightning-combobox
+                        label="Partner Discount (Optional)"
+                        placeholder="Select a partner discount..."
+                        value={discountCode}
+                        options={partnerOptions}
+                        onchange={handlePartnerSelect}>
+                    </lightning-combobox>
+                </div>
+                <div class="slds-col slds-size_6-of-12">
+                    <lightning-input
+                        type="text"
+                        label="Or Enter Discount Code"
+                        placeholder="e.g. NORTH10"
+                        value={discountCode}
+                        onchange={handleDiscountCodeChange}>
+                    </lightning-input>
+                </div>
+            </div>
+
             <template for:each={lines} for:item="line">
                 <div key={line.key} class="slds-grid slds-gutters slds-m-top_small slds-grid_vertical-align-end">
                     <div class="slds-col slds-size_8-of-12">

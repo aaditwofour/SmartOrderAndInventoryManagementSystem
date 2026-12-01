@@ -1,0 +1,28 @@
+{
+  "required": ["customerEmail", "productCode", "quantity"],
+  "unevaluatedProperties": false,
+  "properties": {
+    "customerEmail": {
+      "title": "Customer email",
+      "description": "Exact email address of the existing Salesforce customer, confirmed by the employee.",
+      "lightning:type": "lightning__emailType",
+      "lightning:isPII": true,
+      "copilotAction:isUserInput": true
+    },
+    "productCode": {
+      "title": "Product code",
+      "description": "Exact active Salesforce product code, confirmed by the employee.",
+      "lightning:type": "lightning__textType",
+      "lightning:isPII": false,
+      "copilotAction:isUserInput": true
+    },
+    "quantity": {
+      "title": "Quantity",
+      "description": "Number of units requested, confirmed by the employee; must be greater than zero.",
+      "lightning:type": "lightning__numberType",
+      "lightning:isPII": false,
+      "copilotAction:isUserInput": true
+    }
+  },
+  "lightning:type": "lightning__objectType"
+}

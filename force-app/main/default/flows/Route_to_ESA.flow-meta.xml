@@ -16,9 +16,6 @@
         </inputParameters>
         <inputParameters>
             <name>serviceChannelId</name>
-            <value>
-                <stringValue>0N9fj000006GiRRCA0</stringValue>
-            </value>
         </inputParameters>
         <inputParameters>
             <name>serviceChannelLabel</name>
@@ -46,9 +43,6 @@
         </inputParameters>
         <inputParameters>
             <name>queueId</name>
-            <value>
-                <stringValue>00Gfj00000MxEa9EAF</stringValue>
-            </value>
         </inputParameters>
         <inputParameters>
             <name>agentId</name>
@@ -160,7 +154,7 @@
             <targetReference>Get_Messaging_Session</targetReference>
         </connector>
     </start>
-    <status>Active</status>
+    <status>Draft</status>
     <variables>
         <name>recordId</name>
         <dataType>String</dataType>

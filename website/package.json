@@ -4,7 +4,8 @@
   "version": "1.0.0",
   "description": "Salesforce-connected product catalog and customer order website",
   "scripts": {
-    "start": "node server.js"
+    "start": "node server.js",
+    "test": "node --test"
   },
   "engines": {
     "node": ">=20"

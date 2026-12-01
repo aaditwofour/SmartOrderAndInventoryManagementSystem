@@ -67,4 +67,45 @@ private class OrderCreationFlowActionTest {
             System.assert(expected.getMessage().contains('inactive'));
         }
     }
+
+    @IsTest static void appliesPartnerDiscountAndRejectsInvalidCode() {
+        Customer__c customer = new Customer__c(Name='Flow Discount Customer');
+        insert customer;
+        Partner__c partner = new Partner__c(Name='ValueHub', Discount_Code__c='VALUE30', Discount_Percent__c=30);
+        insert partner;
+        Product__c product = new Product__c(
+            Name='Flow Keyboard', Product_Code__c='FKEY',
+            Unit_Price__c=2000, Available_Quantity__c=6, Reorder_Level__c=1, Active__c=true, Partner__c=partner.Id
+        );
+        insert product;
+
+        OrderCreationFlowAction.Request validRequest = makeRequest(customer.Id, product.Id, 2);
+        validRequest.discountCode='value30';
+
+        Test.startTest();
+        List<OrderCreationFlowAction.Result> results = OrderCreationFlowAction.createOrders(
+            new List<OrderCreationFlowAction.Request>{validRequest}
+        );
+        Test.stopTest();
+
+        Sales_Order__c created = [
+            SELECT Partner__c, Discount_Code__c, Discount_Percent__c, Approval_Status__c, Order_Status__c, Order_Total__c
+            FROM Sales_Order__c WHERE Id=:results[0].orderId
+        ];
+        System.assertEquals(partner.Id, created.Partner__c);
+        System.assertEquals('VALUE30', created.Discount_Code__c);
+        System.assertEquals(30, created.Discount_Percent__c);
+        System.assertEquals('Not Required', created.Approval_Status__c);
+        System.assertEquals('Processing', created.Order_Status__c);
+        System.assertEquals(2800, created.Order_Total__c);
+
+        OrderCreationFlowAction.Request invalidRequest = makeRequest(customer.Id, product.Id, 1);
+        invalidRequest.discountCode='NO_SUCH_CODE';
+        try {
+            OrderCreationFlowAction.createOrders(new List<OrderCreationFlowAction.Request>{invalidRequest});
+            System.assert(false, 'Invalid discount codes must be rejected.');
+        } catch (OrderCreationFlowAction.FlowActionException expected) {
+            System.assert(expected.getMessage().contains('invalid'));
+        }
+    }
 }

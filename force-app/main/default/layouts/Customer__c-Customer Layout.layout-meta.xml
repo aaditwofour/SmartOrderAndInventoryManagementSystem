@@ -7,12 +7,15 @@
         <label>Customer Information</label>
         <layoutColumns>
             <layoutItems><behavior>Required</behavior><field>Name</field></layoutItems>
+            <layoutItems><behavior>Edit</behavior><field>Business_Name__c</field></layoutItems>
             <layoutItems><behavior>Edit</behavior><field>Email__c</field></layoutItems>
             <layoutItems><behavior>Edit</behavior><field>Customer_Type__c</field></layoutItems>
         </layoutColumns>
         <layoutColumns>
             <layoutItems><behavior>Edit</behavior><field>Phone__c</field></layoutItems>
             <layoutItems><behavior>Edit</behavior><field>Billing_Address__c</field></layoutItems>
+            <layoutItems><behavior>Readonly</behavior><field>Website_Customer_ID__c</field></layoutItems>
+            <layoutItems><behavior>Readonly</behavior><field>Saved_Cart__c</field></layoutItems>
             <layoutItems><behavior>Edit</behavior><field>OwnerId</field></layoutItems>
         </layoutColumns>
         <style>TwoColumnsTopToBottom</style>
