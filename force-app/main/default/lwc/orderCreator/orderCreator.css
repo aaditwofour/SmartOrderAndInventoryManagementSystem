@@ -1,0 +1,450 @@
+:host {
+    display: block;
+    color: #1d2939;
+}
+
+.order-entry-page {
+    padding: 0 1rem 6rem;
+}
+
+.page-title {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    min-height: 3.5rem;
+    color: #284b72;
+    font-size: 1.05rem;
+}
+
+.page-title h1 {
+    margin: 0;
+    font-weight: 500;
+}
+
+.order-form {
+    padding-top: 1rem;
+}
+
+.customer-row {
+    max-width: 100%;
+    margin-bottom: 1rem;
+}
+
+.customer-help {
+    margin-top: 0.2rem;
+    color: #667085;
+    font-size: 0.7rem;
+}
+
+.catalog-heading {
+    margin: 0 -1rem 1rem;
+    padding: 0.7rem 1rem 0.85rem;
+    background: #c9e6f5;
+    text-align: center;
+}
+
+.catalog-heading h2 {
+    margin: 0;
+    color: #24507f;
+    font-size: 1.45rem;
+    font-weight: 700;
+}
+
+.catalog-heading p,
+.review-heading p {
+    margin: 0.15rem 0 0;
+    color: #475467;
+    font-size: 0.78rem;
+}
+
+.catalog-controls {
+    display: flex;
+    max-width: 40rem;
+    align-items: flex-end;
+    justify-content: center;
+    gap: 0.75rem;
+    margin: 0.55rem auto 0;
+}
+
+.catalog-search {
+    flex: 1 1 auto;
+    max-width: 25rem;
+    margin: 0;
+    text-align: left;
+}
+
+.header-checkout {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding-bottom: 0.1rem;
+    color: #344054;
+    font-size: 0.72rem;
+    white-space: nowrap;
+}
+
+.product-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.8rem;
+    padding-bottom: 1rem;
+}
+
+.product-card {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    overflow: hidden;
+    border: 1px solid #d8dde6;
+    border-radius: 0.25rem;
+    background: #fff;
+    box-shadow: 0 1px 2px rgb(24 24 24 / 8%);
+}
+
+.product-image {
+    position: relative;
+    display: flex;
+    min-height: 6.5rem;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    background: radial-gradient(circle at 50% 43%, #fff 0, #f5f8fb 42%, #e5edf4 100%);
+}
+
+.product-image lightning-icon {
+    --slds-c-icon-color-foreground-default: #47779f;
+    transform: scale(1.35);
+}
+
+.product-code-chip,
+.image-caption {
+    position: absolute;
+    z-index: 1;
+    font-size: 0.62rem;
+    font-weight: 700;
+}
+
+.product-code-chip {
+    top: 0.45rem;
+    left: 0.5rem;
+    max-width: 75%;
+    overflow: hidden;
+    padding: 0.15rem 0.35rem;
+    border-radius: 0.15rem;
+    background: #fff;
+    color: #526477;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.image-caption {
+    right: 0.5rem;
+    bottom: 0.4rem;
+    color: #6c7785;
+    text-transform: uppercase;
+}
+
+.product-copy {
+    min-height: 7.2rem;
+    padding: 0.6rem 0.7rem 0.4rem;
+}
+
+.product-copy h3 {
+    margin: 0.1rem 0 0.2rem;
+    color: #172b4d;
+    font-size: 0.95rem;
+    font-weight: 700;
+}
+
+.product-description {
+    display: -webkit-box;
+    min-height: 2rem;
+    margin: 0 0 0.4rem;
+    overflow: hidden;
+    color: #596579;
+    font-size: 0.72rem;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+}
+
+.product-meta {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.5rem;
+    color: #697586;
+    font-size: 0.68rem;
+}
+
+.product-meta strong {
+    overflow: hidden;
+    color: #344054;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.seller-offers {
+    display: flex;
+    flex: 1 0 auto;
+    flex-direction: column;
+    gap: 0.3rem;
+    padding: 0 0.65rem 0.55rem;
+}
+
+.offer-heading {
+    margin-bottom: 0.1rem;
+    color: #4c5b6b;
+    font-size: 0.68rem;
+    font-weight: 700;
+    text-transform: uppercase;
+}
+
+.offer-choice {
+    display: grid;
+    width: 100%;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.1rem 0.4rem;
+    padding: 0.35rem 0.45rem;
+    border: 1px solid #d7dce3;
+    border-radius: 0.2rem;
+    background: #fff;
+    color: #344054;
+    cursor: pointer;
+    text-align: left;
+}
+
+.offer-choice:hover:not(:disabled) {
+    border-color: #5b9bd5;
+    background: #f5faff;
+}
+
+.offer-choice.selected {
+    border-color: #1769aa;
+    background: #edf6fc;
+    box-shadow: inset 0 0 0 1px #1769aa;
+}
+
+.offer-choice:disabled {
+    background: #f4f5f7;
+    color: #8993a1;
+    cursor: not-allowed;
+}
+
+.offer-seller {
+    overflow: hidden;
+    font-size: 0.73rem;
+    font-weight: 700;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.offer-price {
+    color: #172b4d;
+    font-size: 0.75rem;
+    font-weight: 700;
+}
+
+.offer-stock {
+    grid-column: 1 / -1;
+    color: #667085;
+    font-size: 0.64rem;
+}
+
+.quantity-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: auto;
+    padding: 0.5rem 0.65rem;
+    border-top: 1px solid #e5e7eb;
+    background: #f5f6f7;
+    color: #475467;
+    font-size: 0.72rem;
+    font-weight: 600;
+}
+
+.quantity-stepper {
+    display: flex;
+    width: 8.5rem;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.25rem;
+}
+
+.quantity-stepper lightning-input {
+    width: 3.3rem;
+    text-align: center;
+}
+
+.catalog-footer {
+    position: fixed;
+    z-index: 9000;
+    right: 0;
+    left: 0;
+    bottom: 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin: 0;
+    padding: 0.65rem 1.5rem;
+    border-top: 1px solid #d8dde6;
+    background: #fff;
+    box-shadow: 0 -2px 8px rgb(24 24 24 / 7%);
+}
+
+.footer-cart-count {
+    color: #536274;
+    font-size: 0.75rem;
+}
+
+.footer-cart-count strong {
+    color: #172b4d;
+}
+
+.footer-actions,
+.review-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.5rem;
+}
+
+.loading-area {
+    position: relative;
+    min-height: 12rem;
+}
+
+.empty-state {
+    padding: 2rem 1rem;
+    color: #667085;
+    text-align: center;
+}
+
+.review-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    margin: 0 -1rem 0.5rem;
+    padding: 0.8rem 1rem;
+    background: #c9e6f5;
+}
+
+.review-heading h2 {
+    margin: 0;
+    color: #24507f;
+    font-size: 1.2rem;
+    font-weight: 700;
+}
+
+.cart-line {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto auto;
+    align-items: center;
+    gap: 1rem;
+    padding: 0.75rem 0.25rem;
+    border-bottom: 1px solid #e5e7eb;
+    color: #344054;
+    font-size: 0.8rem;
+}
+
+.cart-product {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 0.15rem;
+}
+
+.cart-product strong {
+    overflow: hidden;
+    color: #172b4d;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.cart-product span {
+    color: #667085;
+    font-size: 0.7rem;
+}
+
+.checkout-row {
+    display: grid;
+    grid-template-columns: minmax(15rem, 1fr) auto;
+    align-items: end;
+    gap: 1.5rem;
+    padding: 1rem 0;
+}
+
+.order-total {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 0.15rem;
+    color: #536274;
+    font-size: 0.75rem;
+}
+
+.order-total strong {
+    color: #172b4d;
+    font-size: 1.15rem;
+}
+
+.review-actions {
+    padding-top: 0.5rem;
+    border-top: 1px solid #e5e7eb;
+}
+
+@media (max-width: 900px) {
+    .product-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 600px) {
+    .order-entry-page {
+        padding: 0 0.5rem 8rem;
+    }
+
+    .product-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .catalog-footer {
+        align-items: flex-start;
+        flex-direction: column;
+        padding: 0.55rem 0.65rem;
+    }
+
+    .catalog-controls {
+        align-items: stretch;
+        flex-direction: column;
+        gap: 0.35rem;
+    }
+
+    .catalog-search {
+        max-width: none;
+    }
+
+    .header-checkout {
+        justify-content: space-between;
+    }
+
+    .footer-actions {
+        width: 100%;
+        justify-content: space-between;
+    }
+
+    .footer-actions lightning-button {
+        flex: 1 1 auto;
+    }
+
+    .cart-line {
+        grid-template-columns: minmax(0, 1fr) auto;
+    }
+
+    .checkout-row {
+        grid-template-columns: 1fr;
+    }
+}

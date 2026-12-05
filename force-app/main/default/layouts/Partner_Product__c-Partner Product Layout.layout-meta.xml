@@ -12,6 +12,7 @@
         </layoutColumns>
         <layoutColumns>
             <layoutItems><behavior>Edit</behavior><field>Available_Stock__c</field></layoutItems>
+            <layoutItems><behavior>Edit</behavior><field>Reorder_Level__c</field></layoutItems>
             <layoutItems><behavior>Edit</behavior><field>Partner_SKU__c</field></layoutItems>
             <layoutItems><behavior>Edit</behavior><field>Is_Active__c</field></layoutItems>
         </layoutColumns>

@@ -148,4 +148,66 @@ private class OrderCreationControllerTest {
         System.assertEquals('TEST10', options[0].discountCode);
         System.assertEquals(10, options[0].discountPercent);
     }
+
+    @IsTest static void getProductOffersShowsStoreAndSellerPricesAndStock() {
+        Product__c product = makeProduct('Offer Product', 100, 7, true);
+        Partner__c north = new Partner__c(Name='Northside Tech Store', Active__c=true);
+        Partner__c value = new Partner__c(Name='ValueHub Electronics', Active__c=true);
+        insert new List<Partner__c>{ north, value };
+        Partner_Product__c northOffer = new Partner_Product__c(
+            Partner__c=north.Id, Product__c=product.Id, Selling_Price__c=90, Available_Stock__c=3, Is_Active__c=true
+        );
+        Partner_Product__c valueOffer = new Partner_Product__c(
+            Partner__c=value.Id, Product__c=product.Id, Selling_Price__c=95, Available_Stock__c=5, Is_Active__c=true
+        );
+        insert new List<Partner_Product__c>{ northOffer, valueOffer };
+
+        List<OrderCreationController.ProductOfferOption> offers = OrderCreationController.getProductOffers(product.Id);
+        System.assertEquals(3, offers.size(), 'The customer can compare store inventory and both seller offers.');
+        System.assertEquals(null, offers[0].partnerProductId);
+        System.assertEquals('Store inventory', offers[0].sellerName);
+        System.assertEquals(100, offers[0].price);
+        System.assertEquals(7, offers[0].availableStock);
+        System.assertEquals(northOffer.Id, offers[1].partnerProductId);
+        System.assertEquals(90, offers[1].price);
+        System.assertEquals(3, offers[1].availableStock);
+        System.assertEquals(valueOffer.Id, offers[2].partnerProductId);
+        System.assertEquals(95, offers[2].price);
+        System.assertEquals(5, offers[2].availableStock);
+
+        List<OrderCreationController.ProductCatalogItem> catalog = OrderCreationController.getOrderCatalog();
+        OrderCreationController.ProductCatalogItem catalogProduct;
+        for (OrderCreationController.ProductCatalogItem item : catalog) {
+            if (item.productId == product.Id) catalogProduct = item;
+        }
+        System.assertNotEquals(null, catalogProduct, 'The active product appears in the Order Entry gallery.');
+        System.assertEquals('Offer Product', catalogProduct.name);
+        System.assertEquals(3, catalogProduct.offers.size(), 'The gallery includes global inventory and both seller offers.');
+    }
+
+    @IsTest static void createOrderPreservesSelectedSellerOffer() {
+        Customer__c customer = [SELECT Id FROM Customer__c LIMIT 1];
+        Product__c product = makeProduct('Seller Product', 100, 20, true);
+        Partner__c partner = new Partner__c(Name='Selected Seller', Active__c=true);
+        insert partner;
+        Partner_Product__c offer = new Partner_Product__c(
+            Partner__c=partner.Id, Product__c=product.Id, Selling_Price__c=85, Available_Stock__c=4, Is_Active__c=true
+        );
+        insert offer;
+
+        OrderLineInput line = makeLine(product.Id, 2);
+        line.partnerProductId = offer.Id;
+        Id orderId = OrderCreationController.createOrder(customer.Id, new List<OrderLineInput>{line});
+
+        Order_Item__c createdItem = [
+            SELECT Product__c, Partner_Product__c, Partner__c, Partner_Selling_Price__c, Unit_Price__c, Quantity__c
+            FROM Order_Item__c WHERE Sales_Order__c=:orderId LIMIT 1
+        ];
+        System.assertEquals(product.Id, createdItem.Product__c);
+        System.assertEquals(offer.Id, createdItem.Partner_Product__c);
+        System.assertEquals(partner.Id, createdItem.Partner__c);
+        System.assertEquals(85, createdItem.Partner_Selling_Price__c, 'The price is read from the selected Salesforce offer.');
+        System.assertEquals(85, createdItem.Unit_Price__c);
+        System.assertEquals(2, createdItem.Quantity__c);
+    }
 }

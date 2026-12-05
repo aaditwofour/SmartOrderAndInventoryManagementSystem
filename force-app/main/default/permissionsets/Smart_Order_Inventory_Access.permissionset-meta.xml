@@ -245,6 +245,11 @@
         <readable>true</readable>
     </fieldPermissions>
     <fieldPermissions>
+        <editable>false</editable>
+        <field>Product__c.Category__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
         <editable>true</editable>
         <field>Product__c.Unit_Price__c</field>
         <readable>true</readable>
@@ -456,6 +461,11 @@
     </fieldPermissions>
     <fieldPermissions>
         <editable>true</editable>
+        <field>Partner_Product__c.Reorder_Level__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
         <field>Partner_Product__c.Is_Active__c</field>
         <readable>true</readable>
     </fieldPermissions>
@@ -517,6 +527,11 @@
     <fieldPermissions>
         <editable>true</editable>
         <field>Sales_Order__c.Partner__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>Sales_Order__c.Partner_Sellers__c</field>
         <readable>true</readable>
     </fieldPermissions>
     <fieldPermissions>

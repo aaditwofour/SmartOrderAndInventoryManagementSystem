@@ -53,7 +53,7 @@ private class PartnerMarketplaceOrderServiceTest {
         Test.stopTest();
 
         Sales_Order__c orderRecord = [
-            SELECT Order_Status__c, Inventory_Source__c, Inventory_Processed__c, Order_Total__c
+            SELECT Order_Status__c, Inventory_Source__c, Inventory_Processed__c, Order_Total__c, Partner_Sellers__c
             FROM Sales_Order__c WHERE Id=:orderId
         ];
         Order_Item__c line = [
@@ -65,6 +65,7 @@ private class PartnerMarketplaceOrderServiceTest {
         Product__c unchangedGlobal = [SELECT Available_Quantity__c FROM Product__c WHERE Id=:product.Id];
 
         System.assertEquals('Partner_Product_Offers', orderRecord.Inventory_Source__c);
+        System.assertEquals('ValueHub', orderRecord.Partner_Sellers__c);
         System.assertEquals('Processing', orderRecord.Order_Status__c);
         System.assertEquals(true, orderRecord.Inventory_Processed__c);
         System.assertEquals(1070, orderRecord.Order_Total__c);
@@ -80,6 +81,83 @@ private class PartnerMarketplaceOrderServiceTest {
         InventoryProcessingService.processApprovedOrders(new Set<Id>{orderId});
         System.assertEquals(3, [SELECT Available_Stock__c FROM Partner_Product__c WHERE Id=:valueOffer.Id].Available_Stock__c,
             'Reprocessing cannot deduct a second time.');
+    }
+
+    @IsTest static void storesEveryDistinctSellerOnMultiPartnerOrder() {
+        Customer__c customer = makeCustomer();
+        Product__c headphones = makeProduct('MKT-MULTI-HDR', 10);
+        Product__c keyboard = makeProduct('MKT-MULTI-KEY', 10);
+        Partner__c north = makePartner('Northside Tech Store', null, null);
+        Partner__c value = makePartner('ValueHub Electronics', null, null);
+        Partner_Product__c valueHeadphones = makeOffer(value, headphones, 100, 5);
+        Partner_Product__c northKeyboard = makeOffer(north, keyboard, 200, 5);
+
+        PartnerMarketplaceOrderService.LineInput headphonesLine = new PartnerMarketplaceOrderService.LineInput();
+        headphonesLine.productId=headphones.Id;
+        headphonesLine.partnerProductId=valueHeadphones.Id;
+        headphonesLine.quantity=1;
+        PartnerMarketplaceOrderService.LineInput keyboardLine = new PartnerMarketplaceOrderService.LineInput();
+        keyboardLine.productId=keyboard.Id;
+        keyboardLine.partnerProductId=northKeyboard.Id;
+        keyboardLine.quantity=1;
+
+        Id orderId = PartnerMarketplaceOrderService.createOrder(customer.Id,
+            'marketplace-multiple-sellers-test', new List<PartnerMarketplaceOrderService.LineInput>{headphonesLine, keyboardLine}, null);
+        Sales_Order__c orderRecord = [SELECT Partner__c, Partner_Sellers__c FROM Sales_Order__c WHERE Id=:orderId];
+
+        System.assertEquals(null, orderRecord.Partner__c, 'The lookup remains reserved for the discount partner.');
+        System.assertEquals('Northside Tech Store; ValueHub Electronics', orderRecord.Partner_Sellers__c);
+    }
+
+    @IsTest static void repeatedCheckoutRequestDoesNotDeductStockTwice() {
+        Customer__c customer = makeCustomer();
+        Product__c product = makeProduct('MKT-IDEMPOTENT', 10);
+        Partner__c partner = makePartner('Idempotent Seller', null, null);
+        Partner_Product__c offer = makeOffer(partner, product, 100, 5);
+        PartnerMarketplaceOrderService.LineInput line = new PartnerMarketplaceOrderService.LineInput();
+        line.productId=product.Id;
+        line.partnerProductId=offer.Id;
+        line.quantity=2;
+        String requestKey='marketplace-idempotent-test';
+
+        Id firstOrder = PartnerMarketplaceOrderService.createOrder(customer.Id, requestKey, new List<PartnerMarketplaceOrderService.LineInput>{line}, null);
+        Id retriedOrder = PartnerMarketplaceOrderService.createOrder(customer.Id, requestKey, new List<PartnerMarketplaceOrderService.LineInput>{line}, null);
+
+        System.assertEquals(firstOrder, retriedOrder);
+        System.assertEquals(3, [SELECT Available_Stock__c FROM Partner_Product__c WHERE Id=:offer.Id].Available_Stock__c);
+        System.assertEquals(1, [SELECT COUNT() FROM Sales_Order__c WHERE Website_Order_ID__c=:requestKey]);
+    }
+
+    @IsTest static void createsIdempotentOrderFromGlobalInventoryWhenNoSellerOfferExists() {
+        Customer__c customer = makeCustomer();
+        Product__c product = makeProduct('GLOBAL-FALLBACK', 5);
+        PartnerMarketplaceOrderService.LineInput line = new PartnerMarketplaceOrderService.LineInput();
+        line.productId = product.Id;
+        line.quantity = 2;
+        String requestKey = 'global-fallback-test';
+
+        Test.startTest();
+        Id firstOrder = PartnerMarketplaceOrderService.createOrder(customer.Id, requestKey,
+            new List<PartnerMarketplaceOrderService.LineInput>{line}, null);
+        Id retriedOrder = PartnerMarketplaceOrderService.createOrder(customer.Id, requestKey,
+            new List<PartnerMarketplaceOrderService.LineInput>{line}, null);
+        Test.stopTest();
+
+        Sales_Order__c orderRecord = [SELECT Inventory_Source__c, Order_Status__c, Inventory_Processed__c, Order_Total__c
+            FROM Sales_Order__c WHERE Id=:firstOrder];
+        Order_Item__c orderItem = [SELECT Product__c, Partner_Product__c, Unit_Price__c, Quantity__c
+            FROM Order_Item__c WHERE Sales_Order__c=:firstOrder];
+        System.assertEquals(firstOrder, retriedOrder);
+        System.assertEquals('Global_Product_Inventory', orderRecord.Inventory_Source__c);
+        System.assertEquals('Processing', orderRecord.Order_Status__c);
+        System.assertEquals(true, orderRecord.Inventory_Processed__c);
+        System.assertEquals(1998, orderRecord.Order_Total__c);
+        System.assertEquals(product.Id, orderItem.Product__c);
+        System.assertEquals(null, orderItem.Partner_Product__c);
+        System.assertEquals(999, orderItem.Unit_Price__c);
+        System.assertEquals(2, orderItem.Quantity__c);
+        System.assertEquals(3, [SELECT Available_Quantity__c FROM Product__c WHERE Id=:product.Id].Available_Quantity__c);
+        System.assertEquals(1, [SELECT COUNT() FROM Sales_Order__c WHERE Website_Order_ID__c=:requestKey]);
     }
 
     @IsTest static void rejectsInvalidOffersAndInsufficientStock() {

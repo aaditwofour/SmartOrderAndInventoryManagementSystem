@@ -55,12 +55,12 @@ global with sharing class PartnerMarketplaceOrderApi {
         } catch (PartnerMarketplaceOrderService.MarketplaceException e) {
             Database.rollback(transactionSavepoint);
             String message = e.getMessage();
-            Integer statusCode = message != null && (message.toLowerCase().contains('stock') || message.toLowerCase().contains('available')) ? 409 : 400;
+            Integer statusCode = message != null && (message.toLowerCase().contains('stock') || message.toLowerCase().contains('available') || message.toLowerCase().contains('inventory')) ? 409 : 400;
             respondError(response, statusCode, message);
         } catch (Exception e) {
             Database.rollback(transactionSavepoint);
             String message = e.getMessage() == null ? 'Marketplace order could not be created.' : e.getMessage();
-            Integer statusCode = message.toLowerCase().contains('stock') || message.toLowerCase().contains('available') ? 409 : 400;
+            Integer statusCode = message.toLowerCase().contains('stock') || message.toLowerCase().contains('available') || message.toLowerCase().contains('inventory') ? 409 : 400;
             respondError(response, statusCode, message);
         }
     }

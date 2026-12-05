@@ -1,81 +1,205 @@
 <template>
-    <lightning-card title="Create Customer Order" icon-name="standard:orders">
-        <div class="slds-p-horizontal_medium slds-p-bottom_medium">
-            <lightning-record-picker
-                label="Customer"
-                placeholder="Search customers..."
-                object-api-name="Customer__c"
-                value={customerId}
-                onchange={handleCustomerChange}
-                required>
-            </lightning-record-picker>
+    <div class="order-entry-page">
+        <div class="page-title">
+            <lightning-icon icon-name="standard:orders" size="small" alternative-text="Order Entry"></lightning-icon>
+            <h1>Order Entry</h1>
+        </div>
 
-            <div class="slds-grid slds-gutters slds-m-top_small">
-                <div class="slds-col slds-size_6-of-12">
-                    <lightning-combobox
-                        label="Partner Discount (Optional)"
-                        placeholder="Select a partner discount..."
-                        value={discountCode}
-                        options={partnerOptions}
-                        onchange={handlePartnerSelect}>
-                    </lightning-combobox>
+        <lightning-card>
+            <div class="order-form slds-p-horizontal_medium slds-p-bottom_medium">
+                <div class="customer-row">
+                    <lightning-record-picker
+                        label="Customer"
+                        placeholder="Search customers..."
+                        object-api-name="Customer__c"
+                        value={customerId}
+                        onchange={handleCustomerChange}
+                        required>
+                    </lightning-record-picker>
+                    <template if:false={customerId}>
+                        <div class="customer-help">You can review items first; select a customer before submitting the order.</div>
+                    </template>
                 </div>
-                <div class="slds-col slds-size_6-of-12">
-                    <lightning-input
-                        type="text"
-                        label="Or Enter Discount Code"
-                        placeholder="e.g. NORTH10"
-                        value={discountCode}
-                        onchange={handleDiscountCodeChange}>
-                    </lightning-input>
-                </div>
-            </div>
 
-            <template for:each={lines} for:item="line">
-                <div key={line.key} class="slds-grid slds-gutters slds-m-top_small slds-grid_vertical-align-end">
-                    <div class="slds-col slds-size_8-of-12">
-                        <lightning-record-picker
-                            label="Product"
-                            placeholder="Search products..."
-                            object-api-name="Product__c"
-                            value={line.productId}
-                            data-key={line.key}
-                            onchange={handleProductChange}
-                            required>
-                        </lightning-record-picker>
+                <template if:true={isBrowsing}>
+                    <div class="catalog-heading">
+                        <div>
+                            <h2>Add Items</h2>
+                            <p>Compare sellers, prices, and available stock before adding products.</p>
+                        </div>
+                        <div class="catalog-controls">
+                            <div class="catalog-search">
+                            <lightning-input
+                                type="search"
+                                label="Search products"
+                                variant="label-hidden"
+                                placeholder="Search products or SKU..."
+                                value={searchTerm}
+                                onchange={handleSearchChange}>
+                            </lightning-input>
+                            </div>
+                            <div class="header-checkout">
+                                <span>{checkoutItemCount} item(s)</span>
+                                <lightning-button variant="brand" label="Checkout" onclick={handleCheckout} disabled={disableCheckout}></lightning-button>
+                            </div>
+                        </div>
                     </div>
-                    <div class="slds-col slds-size_3-of-12">
+
+                    <template if:true={isLoadingCatalog}>
+                        <div class="loading-area"><lightning-spinner alternative-text="Loading products"></lightning-spinner></div>
+                    </template>
+                    <template if:true={catalogError}>
+                        <div class="slds-text-color_error slds-p-vertical_medium">{catalogError}</div>
+                    </template>
+                    <template if:true={hasCatalogProducts}>
+                        <div class="product-grid">
+                            <template for:each={filteredProducts} for:item="product">
+                                <article key={product.productId} class="product-card">
+                                    <div class="product-image">
+                                        <span class="product-code-chip">{product.productCode}</span>
+                                        <lightning-icon icon-name="standard:product" size="large" alternative-text="Product"></lightning-icon>
+                                        <span class="image-caption">{product.category}</span>
+                                    </div>
+                                    <div class="product-copy">
+                                        <div class="product-meta">
+                                            <span>SKU</span>
+                                            <strong>{product.productCode}</strong>
+                                        </div>
+                                        <h3>{product.name}</h3>
+                                        <p class="product-description">{product.description}</p>
+                                        <div class="product-meta">
+                                            <span>Category</span>
+                                            <strong>{product.category}</strong>
+                                        </div>
+                                    </div>
+
+                                    <div class="seller-offers">
+                                        <div class="offer-heading">Choose seller</div>
+                                        <template for:each={product.offers} for:item="offer">
+                                            <button
+                                                key={offer.offerKey}
+                                                type="button"
+                                                class={offer.buttonClass}
+                                                data-product-id={product.productId}
+                                                data-offer-key={offer.offerKey}
+                                                onclick={handleOfferSelect}
+                                                disabled={offer.outOfStock}>
+                                                <span class="offer-seller">{offer.sellerName}</span>
+                                                <span class="offer-price">
+                                                    <lightning-formatted-number value={offer.price} format-style="currency" currency-code="INR"></lightning-formatted-number>
+                                                </span>
+                                                <span class="offer-stock">{offer.availableStock} available</span>
+                                            </button>
+                                        </template>
+                                    </div>
+
+                                    <div class="quantity-row">
+                                        <span>Quantity</span>
+                                        <div class="quantity-stepper">
+                                            <lightning-button-icon
+                                                icon-name="utility:dash"
+                                                alternative-text="Decrease quantity"
+                                                title="Decrease quantity"
+                                                data-product-id={product.productId}
+                                                onclick={decreaseQuantity}
+                                                disabled={product.minusDisabled}>
+                                            </lightning-button-icon>
+                                            <lightning-input
+                                                type="number"
+                                                variant="label-hidden"
+                                                label="Quantity"
+                                                min="0"
+                                                max={product.maxQuantity}
+                                                step="1"
+                                                value={product.quantity}
+                                                data-product-id={product.productId}
+                                                onchange={handleQuantityChange}
+                                                disabled={product.disableQuantity}>
+                                            </lightning-input>
+                                            <lightning-button-icon
+                                                icon-name="utility:add"
+                                                alternative-text="Increase quantity"
+                                                title="Increase quantity"
+                                                data-product-id={product.productId}
+                                                onclick={increaseQuantity}
+                                                disabled={product.plusDisabled}>
+                                            </lightning-button-icon>
+                                        </div>
+                                    </div>
+                                </article>
+                            </template>
+                        </div>
+                        <template if:false={hasFilteredProducts}>
+                            <div class="empty-state">No products match that search.</div>
+                        </template>
+                    </template>
+                    <template if:false={isLoadingCatalog}>
+                        <template if:false={hasCatalogProducts}>
+                            <div class="empty-state">No active products are available.</div>
+                        </template>
+                    </template>
+
+                    <footer class="catalog-footer">
+                        <div class="footer-cart-count">
+                            <span>{checkoutItemCount} item(s) · Estimated total </span>
+                            <strong><lightning-formatted-number value={checkoutTotal} format-style="currency" currency-code="INR"></lightning-formatted-number></strong>
+                        </div>
+                        <div class="footer-actions">
+                            <lightning-button label="Cancel" onclick={handleCancel} disabled={isBusy}></lightning-button>
+                            <lightning-button label="Add &amp; New" onclick={handleAddAndNew} disabled={disableAdd}></lightning-button>
+                            <lightning-button variant="brand" label="Checkout" onclick={handleCheckout} disabled={disableCheckout}></lightning-button>
+                        </div>
+                    </footer>
+                </template>
+
+                <template if:false={isBrowsing}>
+                    <div class="review-heading">
+                        <div>
+                            <h2>Review Order</h2>
+                            <p>Confirm the selected sellers, prices, and quantities.</p>
+                        </div>
+                        <lightning-button label="Back to Items" onclick={handleBackToCatalog}></lightning-button>
+                    </div>
+                    <template for:each={cartLines} for:item="line">
+                        <div key={line.key} class="cart-line">
+                            <div class="cart-product">
+                                <strong>{line.productName}</strong>
+                                <span>{line.sellerName} · SKU {line.productCode}</span>
+                            </div>
+                            <span>{line.quantity} × <lightning-formatted-number value={line.price} format-style="currency" currency-code="INR"></lightning-formatted-number></span>
+                            <strong><lightning-formatted-number value={line.lineTotal} format-style="currency" currency-code="INR"></lightning-formatted-number></strong>
+                            <lightning-button-icon
+                                icon-name="utility:delete"
+                                alternative-text="Remove item"
+                                title="Remove item"
+                                data-key={line.key}
+                                onclick={removeCartLine}>
+                            </lightning-button-icon>
+                        </div>
+                    </template>
+
+                    <div class="checkout-row">
                         <lightning-input
-                            type="number"
-                            label="Quantity"
-                            min="1"
-                            step="1"
-                            value={line.quantity}
-                            data-key={line.key}
-                            onchange={handleQuantityChange}
-                            required>
+                            type="text"
+                            label="Partner Discount Code (Optional)"
+                            placeholder="Enter an approved code"
+                            value={discountCode}
+                            onchange={handleDiscountCodeChange}>
                         </lightning-input>
+                        <div class="order-total">
+                            <span>Order total</span>
+                            <strong><lightning-formatted-number value={cartTotal} format-style="currency" currency-code="INR"></lightning-formatted-number></strong>
+                        </div>
                     </div>
-                    <div class="slds-col slds-size_1-of-12">
-                        <lightning-button-icon
-                            icon-name="utility:delete"
-                            alternative-text="Remove line"
-                            title="Remove line"
-                            data-key={line.key}
-                            onclick={removeLine}
-                            disabled={isOnlyLine}>
-                        </lightning-button-icon>
+                    <div class="review-actions">
+                        <lightning-button label="Add More Items" onclick={handleBackToCatalog} disabled={isBusy}></lightning-button>
+                        <lightning-button variant="brand" label="Create &amp; Submit Order" onclick={handleCreate} disabled={disableCreate}></lightning-button>
                     </div>
-                </div>
-            </template>
-
-            <div class="slds-m-top_medium slds-grid slds-grid_align-spread">
-                <lightning-button label="Add Product" icon-name="utility:add" onclick={addLine} disabled={isBusy}></lightning-button>
-                <lightning-button variant="brand" label="Create & Submit Order" onclick={handleCreate} disabled={disableCreate}></lightning-button>
+                </template>
             </div>
             <template if:true={isBusy}>
-                <lightning-spinner alternative-text="Creating order"></lightning-spinner>
+                <lightning-spinner alternative-text="Saving order"></lightning-spinner>
             </template>
-        </div>
-    </lightning-card>
+        </lightning-card>
+    </div>
 </template>

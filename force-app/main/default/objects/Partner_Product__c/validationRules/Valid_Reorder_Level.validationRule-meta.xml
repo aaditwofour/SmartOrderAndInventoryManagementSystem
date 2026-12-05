@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Valid_Reorder_Level</fullName>
+    <active>true</active>
+    <errorConditionFormula>Reorder_Level__c &lt; 0</errorConditionFormula>
+    <errorMessage>Reorder level cannot be negative.</errorMessage>
+</ValidationRule>

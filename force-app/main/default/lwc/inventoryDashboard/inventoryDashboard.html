@@ -8,6 +8,61 @@
                 <lightning-spinner alternative-text="Loading dashboard"></lightning-spinner>
             </template>
 
+            <div class="slds-grid slds-wrap slds-gutters slds-m-bottom_medium">
+                <div class="slds-col slds-size_1-of-1 slds-large-size_1-of-3">
+                    <lightning-combobox label="Forecast sales window" value={periodDays} options={periodOptions} onchange={handlePeriodChange}></lightning-combobox>
+                </div>
+                <div class="slds-col slds-size_1-of-1 slds-large-size_1-of-3 slds-p-top_large">
+                    <strong>Net sales in window:</strong> <lightning-formatted-number value={businessMetrics.netSales} format-style="currency"></lightning-formatted-number>
+                    <span class="slds-m-left_small">({businessMetrics.processedOrders} processed orders)</span>
+                </div>
+                <div class="slds-col slds-size_1-of-1 slds-large-size_1-of-3 slds-p-top_large">
+                    <strong>Inventory value:</strong> <lightning-formatted-number value={businessMetrics.inventoryValue} format-style="currency"></lightning-formatted-number>
+                </div>
+            </div>
+            <template if:true={businessMetricsError}><p class="slds-text-color_error slds-m-bottom_small">{businessMetricsError}</p></template>
+
+            <section class="slds-m-bottom_medium">
+                <lightning-card title="Demand forecast and reorder suggestions" icon-name="standard:forecasting">
+                    <template if:true={forecastError}><p class="slds-p-around_medium slds-text-color_error">{forecastError}</p></template>
+                    <template if:true={hasForecast}>
+                        <lightning-datatable key-field="id" data={forecastRows} columns={forecastColumns} hide-checkbox-column></lightning-datatable>
+                    </template>
+                    <template if:false={hasForecast}><div class="slds-p-around_medium slds-text-color_weak">No active inventory records are available for forecasting.</div></template>
+                    <p class="slds-p-horizontal_medium slds-p-bottom_small slds-text-color_weak">Uses processed orders in the selected window. Reorder quantity targets one additional window of observed demand plus the configured reorder level. Zero-sales inventory has no stockout estimate.</p>
+                </lightning-card>
+            </section>
+
+            <div class="slds-grid slds-wrap slds-gutters slds-m-bottom_medium">
+                <section class="slds-col slds-size_1-of-1 slds-large-size_1-of-2">
+                    <lightning-card title="Monthly net sales (12 months)" icon-name="standard:chart">
+                        <template if:true={monthlySales.length}><lightning-datatable key-field="label" data={monthlySales} columns={monthlyColumns} hide-checkbox-column></lightning-datatable></template>
+                        <template if:false={monthlySales.length}><p class="slds-p-around_medium slds-text-color_weak">No processed sales in the last 12 months.</p></template>
+                    </lightning-card>
+                </section>
+                <section class="slds-col slds-size_1-of-1 slds-large-size_1-of-2">
+                    <lightning-card title="Top products" icon-name="standard:product">
+                        <template if:true={topProducts.length}><lightning-datatable key-field="label" data={topProducts} columns={productSalesColumns} hide-checkbox-column></lightning-datatable></template>
+                        <template if:false={topProducts.length}><p class="slds-p-around_medium slds-text-color_weak">No processed product sales in this window.</p></template>
+                    </lightning-card>
+                </section>
+            </div>
+            <div class="slds-grid slds-wrap slds-gutters slds-m-bottom_medium">
+                <section class="slds-col slds-size_1-of-1 slds-large-size_1-of-2">
+                    <lightning-card title="Partner performance" icon-name="standard:partners">
+                        <template if:true={partnerPerformance.length}><lightning-datatable key-field="label" data={partnerPerformance} columns={partnerColumns} hide-checkbox-column></lightning-datatable></template>
+                        <template if:false={partnerPerformance.length}><p class="slds-p-around_medium slds-text-color_weak">No partner-attributed sales in this window.</p></template>
+                    </lightning-card>
+                </section>
+                <section class="slds-col slds-size_1-of-1 slds-large-size_1-of-2">
+                    <lightning-card title="Discount usage and impact" icon-name="standard:campaign">
+                        <p class="slds-p-horizontal_medium slds-p-top_small">{businessMetrics.discountOrders} discounted orders · estimated savings <lightning-formatted-number value={businessMetrics.discountSavings} format-style="currency"></lightning-formatted-number></p>
+                        <template if:true={discountPerformance.length}><lightning-datatable key-field="label" data={discountPerformance} columns={discountColumns} hide-checkbox-column></lightning-datatable></template>
+                        <template if:false={discountPerformance.length}><p class="slds-p-around_medium slds-text-color_weak">No approved discount codes were used in this window.</p></template>
+                    </lightning-card>
+                </section>
+            </div>
+
             <div class="slds-grid slds-wrap slds-gutters">
                 <section class="slds-col slds-size_1-of-1 slds-large-size_1-of-2">
                     <lightning-card title="Low Stock Products" icon-name="standard:product">

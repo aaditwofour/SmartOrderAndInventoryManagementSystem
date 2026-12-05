@@ -6,6 +6,12 @@ private class OrderAssistantLookupActionTest {
             Unit_Price__c=400, Available_Quantity__c=3, Reorder_Level__c=5, Active__c=true
         );
         insert product;
+        Partner__c seller = new Partner__c(Name='Assistant Seller', Active__c=true);
+        insert seller;
+        insert new Partner_Product__c(
+            Partner__c=seller.Id, Product__c=product.Id, Selling_Price__c=375,
+            Available_Stock__c=4, Reorder_Level__c=1, Partner_SKU__c='ASST-SELLER-LAP', Is_Active__c=true
+        );
         Customer__c customer = new Customer__c(Name='Assistant Lookup Customer', Email__c='assistant@example.test');
         insert customer;
         Sales_Order__c orderRecord = new Sales_Order__c(
@@ -46,10 +52,11 @@ private class OrderAssistantLookupActionTest {
 
         List<OrderAssistantLookupAction.Response> results=OrderAssistantLookupAction.execute(requests);
         System.assertEquals(4, results.size());
-        System.assert(results[0].resultText.contains('3 available'));
-        System.assert(results[1].resultText.contains('ASST50'));
-        System.assert(results[2].resultText.contains('Processing'));
-        System.assert(results[3].resultText.contains('EXT-INV-ASYNC-1'));
+        System.assert(results[0].resultText.contains('3 available'), results[0].resultText);
+        System.assert(results[0].resultText.contains('Partner offer from Assistant Seller: 375.00, 4 available, SKU ASST-SELLER-LAP'), results[0].resultText);
+        System.assert(results[1].resultText.contains('ASST50'), results[1].resultText);
+        System.assert(results[2].resultText.contains('Processing'), results[2].resultText);
+        System.assert(results[3].resultText.contains('EXT-INV-ASYNC-1'), results[3].resultText);
 
         OrderAssistantLookupAction.Request authorized = new OrderAssistantLookupAction.Request();
         authorized.lookupType='ORDER_DETAILS';

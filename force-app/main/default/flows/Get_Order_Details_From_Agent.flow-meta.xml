@@ -1,0 +1,244 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Flow xmlns="http://soap.sforce.com/2006/04/metadata">
+    <apiVersion>68.0</apiVersion>
+    <areMetricsLoggedToDataCloud>false</areMetricsLoggedToDataCloud>
+    <assignments>
+        <description>Extracts Order Status, Customer Name (from separate Get Records element), and formatted Order Date from the retrieved Sales Order record and assigns them to output variables for return to the calling context</description>
+        <name>Assign_Order_Fields</name>
+        <label>Assign Order Fields</label>
+        <locationX>0</locationX>
+        <locationY>0</locationY>
+        <assignmentItems>
+            <assignToReference>varStatus</assignToReference>
+            <operator>Assign</operator>
+            <value>
+                <elementReference>Get_Order_Details.Order_Status__c</elementReference>
+            </value>
+        </assignmentItems>
+        <assignmentItems>
+            <assignToReference>varCustomer</assignToReference>
+            <operator>Assign</operator>
+            <value>
+                <elementReference>Get_Customer_Details.Name</elementReference>
+            </value>
+        </assignmentItems>
+        <assignmentItems>
+            <assignToReference>varOrderDate</assignToReference>
+            <operator>Assign</operator>
+            <value>
+                <elementReference>Format_Order_Date</elementReference>
+            </value>
+        </assignmentItems>
+        <assignmentItems>
+            <assignToReference>varSuccess</assignToReference>
+            <operator>Assign</operator>
+            <value>
+                <booleanValue>true</booleanValue>
+            </value>
+        </assignmentItems>
+        <assignmentItems>
+            <assignToReference>varMessage</assignToReference>
+            <operator>Assign</operator>
+            <value>
+                <stringValue>Order found</stringValue>
+            </value>
+        </assignmentItems>
+        <connector>
+            <targetReference>END_ELEMENT_3</targetReference>
+        </connector>
+    </assignments>
+    <assignments>
+        <description>Sets output variables to indicate that the order was not found. Sets varSuccess to false and varMessage to &apos;Order not found&apos; to communicate the not found status back to the calling context.</description>
+        <name>Set_Order_Not_Found</name>
+        <label>Set Order Not Found</label>
+        <locationX>0</locationX>
+        <locationY>0</locationY>
+        <assignmentItems>
+            <assignToReference>varSuccess</assignToReference>
+            <operator>Assign</operator>
+            <value>
+                <booleanValue>false</booleanValue>
+            </value>
+        </assignmentItems>
+        <assignmentItems>
+            <assignToReference>varMessage</assignToReference>
+            <operator>Assign</operator>
+            <value>
+                <stringValue>Order not found</stringValue>
+            </value>
+        </assignmentItems>
+        <connector>
+            <targetReference>END_ELEMENT_4</targetReference>
+        </connector>
+    </assignments>
+    <decisions>
+        <description>Decision element to validate whether the Get_Order_Details lookup successfully retrieved a Sales Order record. Uses IsNull operator to check if the record exists. If found (IsNull = false), routes to Assign_Order_Fields to extract field values. If not found (default path), routes to Order_Not_Found_Error to display a custom error message.</description>
+        <name>Check_Record_Found</name>
+        <label>Check Record Found</label>
+        <locationX>0</locationX>
+        <locationY>0</locationY>
+        <defaultConnector>
+            <targetReference>Set_Order_Not_Found</targetReference>
+        </defaultConnector>
+        <defaultConnectorLabel>Record Not Found</defaultConnectorLabel>
+        <rules>
+            <name>Record_Found</name>
+            <conditionLogic>and</conditionLogic>
+            <conditions>
+                <leftValueReference>Get_Order_Details</leftValueReference>
+                <operator>IsNull</operator>
+                <rightValue>
+                    <booleanValue>false</booleanValue>
+                </rightValue>
+            </conditions>
+            <connector>
+                <targetReference>Assign_Order_Fields</targetReference>
+            </connector>
+            <label>Record Found</label>
+        </rules>
+    </decisions>
+    <ends>
+        <name>END_ELEMENT_3</name>
+        <locationX>0</locationX>
+        <locationY>0</locationY>
+    </ends>
+    <ends>
+        <name>END_ELEMENT_4</name>
+        <locationX>0</locationX>
+        <locationY>0</locationY>
+    </ends>
+    <environments>Default</environments>
+    <formulas>
+        <description>Converts the Order_Date__c field from Date type to Text format for the varOrderDate output variable. Uses TEXT() function to perform the date-to-text conversion since direct assignment of Date to Text variable is not supported in Salesforce Flow.</description>
+        <name>Format_Order_Date</name>
+        <dataType>String</dataType>
+        <expression>TEXT({!Get_Order_Details.Order_Date__c})</expression>
+    </formulas>
+    <interviewLabel>Get Order Details From Agent {!$Flow.CurrentDateTime}</interviewLabel>
+    <label>Get Order Details From Agent</label>
+    <processMetadataValues>
+        <name>BuilderType</name>
+        <value>
+            <stringValue>LightningFlowBuilder</stringValue>
+        </value>
+    </processMetadataValues>
+    <processMetadataValues>
+        <name>CanvasMode</name>
+        <value>
+            <stringValue>AUTO_LAYOUT_CANVAS</stringValue>
+        </value>
+    </processMetadataValues>
+    <processMetadataValues>
+        <name>OriginBuilderType</name>
+        <value>
+            <stringValue>LightningFlowBuilder</stringValue>
+        </value>
+    </processMetadataValues>
+    <processType>AutoLaunchedFlow</processType>
+    <recordLookups>
+        <description>Retrieves the Customer__c record associated with the Sales Order using its Customer__c lookup. Queries only the Name field needed for the varCustomer output variable.</description>
+        <name>Get_Customer_Details</name>
+        <label>Get Customer Details</label>
+        <locationX>0</locationX>
+        <locationY>0</locationY>
+        <assignNullValuesIfNoRecordsFound>false</assignNullValuesIfNoRecordsFound>
+        <connector>
+            <targetReference>Check_Record_Found</targetReference>
+        </connector>
+        <filterLogic>and</filterLogic>
+        <filters>
+            <field>Id</field>
+            <operator>EqualTo</operator>
+            <value>
+                <elementReference>Get_Order_Details.Customer__c</elementReference>
+            </value>
+        </filters>
+        <getFirstRecordOnly>true</getFirstRecordOnly>
+        <object>Customer__c</object>
+        <queriedFields>Name</queriedFields>
+        <storeOutputAutomatically>true</storeOutputAutomatically>
+    </recordLookups>
+    <recordLookups>
+        <description>Retrieves a single Sales Order record matching the provided order number, querying Order Status, Customer, and Order Date fields, then routes to Get_Customer_Details for further processing</description>
+        <name>Get_Order_Details</name>
+        <label>Get Order Details</label>
+        <locationX>0</locationX>
+        <locationY>0</locationY>
+        <assignNullValuesIfNoRecordsFound>false</assignNullValuesIfNoRecordsFound>
+        <connector>
+            <targetReference>Get_Customer_Details</targetReference>
+        </connector>
+        <filterLogic>and</filterLogic>
+        <filters>
+            <field>Name</field>
+            <operator>EqualTo</operator>
+            <value>
+                <elementReference>varOrderNumber</elementReference>
+            </value>
+        </filters>
+        <getFirstRecordOnly>true</getFirstRecordOnly>
+        <object>Sales_Order__c</object>
+        <queriedFields>Order_Status__c</queriedFields>
+        <queriedFields>Customer__c</queriedFields>
+        <queriedFields>Order_Date__c</queriedFields>
+        <storeOutputAutomatically>true</storeOutputAutomatically>
+    </recordLookups>
+    <start>
+        <locationX>0</locationX>
+        <locationY>0</locationY>
+        <connector>
+            <targetReference>Get_Order_Details</targetReference>
+        </connector>
+    </start>
+    <status>Active</status>
+    <variables>
+        <description>Stores the Customer lookup field value from the retrieved Sales Order record. This output variable is returned to the calling context (e.g., Agent or external system) to provide customer information associated with the order.</description>
+        <name>varCustomer</name>
+        <dataType>String</dataType>
+        <isCollection>false</isCollection>
+        <isInput>false</isInput>
+        <isOutput>true</isOutput>
+    </variables>
+    <variables>
+        <description>Output variable that stores a message indicating the result of the flow execution. Set to &apos;Order not found&apos; when the order lookup fails.</description>
+        <name>varMessage</name>
+        <dataType>String</dataType>
+        <isCollection>false</isCollection>
+        <isInput>false</isInput>
+        <isOutput>true</isOutput>
+    </variables>
+    <variables>
+        <description>Stores the Order Date from the retrieved Sales Order record as a String value. This output variable is returned to the calling context (e.g., Agent or external system) after successful record retrieval. The date is stored in text format to allow for flexible formatting and string manipulation.</description>
+        <name>varOrderDate</name>
+        <dataType>String</dataType>
+        <isCollection>false</isCollection>
+        <isInput>false</isInput>
+        <isOutput>true</isOutput>
+    </variables>
+    <variables>
+        <name>varOrderNumber</name>
+        <dataType>String</dataType>
+        <isCollection>false</isCollection>
+        <isInput>true</isInput>
+        <isOutput>false</isOutput>
+    </variables>
+    <variables>
+        <description>Stores the Status field value from the retrieved Sales Order record. This output variable is returned to the calling context (e.g., Agent or external system) to provide the order status information.</description>
+        <name>varStatus</name>
+        <dataType>String</dataType>
+        <isCollection>false</isCollection>
+        <isInput>false</isInput>
+        <isOutput>true</isOutput>
+    </variables>
+    <variables>
+        <description>Boolean output variable indicating whether the order lookup was successful. Set to false when order is not found.</description>
+        <name>varSuccess</name>
+        <dataType>Boolean</dataType>
+        <isCollection>false</isCollection>
+        <isInput>false</isInput>
+        <isOutput>true</isOutput>
+        <value>
+            <booleanValue>false</booleanValue>
+        </value>
+    </variables>
+</Flow>

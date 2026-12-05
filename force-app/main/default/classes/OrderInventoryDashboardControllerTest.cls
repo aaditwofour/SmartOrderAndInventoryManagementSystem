@@ -40,4 +40,55 @@ private class OrderInventoryDashboardControllerTest {
         System.assertEquals(1, orderResults[0].orderCount);
         System.assertEquals(250, orderResults[0].orderTotal);
     }
+
+    @IsTest static void forecastAndBusinessMetricsUseProcessedPartnerSales() {
+        Customer__c customer = new Customer__c(Name='Forecast Customer');
+        insert customer;
+        Product__c product = new Product__c(
+            Name='Forecast Product', Product_Code__c='FC-1', Unit_Price__c=999,
+            Available_Quantity__c=8, Reorder_Level__c=2, Active__c=true
+        );
+        insert product;
+        Partner__c partner = new Partner__c(Name='Forecast Seller', Active__c=true, Discount_Code__c='FORECAST40', Discount_Percent__c=40, Approval_Status__c='Not Required');
+        insert partner;
+        Partner_Product__c offer = new Partner_Product__c(
+            Partner__c=partner.Id, Product__c=product.Id, Selling_Price__c=100,
+            Available_Stock__c=5, Reorder_Level__c=5, Is_Active__c=true
+        );
+        insert offer;
+        PartnerMarketplaceOrderService.LineInput line = new PartnerMarketplaceOrderService.LineInput();
+        line.productId=product.Id;
+        line.partnerProductId=offer.Id;
+        line.quantity=2;
+
+        Test.startTest();
+        Id orderId = PartnerMarketplaceOrderService.createOrder(customer.Id, 'forecast-dashboard-test-unique', new List<PartnerMarketplaceOrderService.LineInput>{line}, 'FORECAST40');
+        List<OrderInventoryDashboardController.ForecastSummary> forecast = OrderInventoryDashboardController.getInventoryForecast(30);
+        OrderInventoryDashboardController.BusinessMetrics metrics = OrderInventoryDashboardController.getBusinessMetrics(30);
+        Test.stopTest();
+
+        OrderInventoryDashboardController.ForecastSummary sellerForecast;
+        for (OrderInventoryDashboardController.ForecastSummary row : forecast) {
+            if (row.id == String.valueOf(offer.Id)) sellerForecast = row;
+        }
+        System.assertNotEquals(null, sellerForecast);
+        System.assertEquals('Forecast Seller', sellerForecast.partnerName);
+        System.assertEquals(2, sellerForecast.unitsSold);
+        System.assertEquals(3, sellerForecast.availableStock);
+        System.assertEquals(5, sellerForecast.reorderLevel);
+        System.assertEquals(4, sellerForecast.suggestedReorderQuantity);
+        System.assertEquals(30, sellerForecast.periodDays);
+        System.assertEquals(1, metrics.processedOrders);
+        System.assertEquals(120, metrics.netSales);
+        System.assertEquals(1, metrics.topProducts.size());
+        System.assertEquals('Forecast Product', metrics.topProducts[0].label);
+        System.assertEquals(1, metrics.partnerPerformance.size());
+        System.assertEquals('Forecast Seller', metrics.partnerPerformance[0].label);
+        System.assertEquals(1, metrics.discountOrders);
+        System.assertEquals(80, metrics.discountSavings);
+        System.assertEquals(1, metrics.discountPerformance.size());
+        System.assertEquals('FORECAST40', metrics.discountPerformance[0].label);
+        System.assertEquals(1, metrics.monthlySales.size());
+        System.assertNotEquals(null, orderId);
+    }
 }

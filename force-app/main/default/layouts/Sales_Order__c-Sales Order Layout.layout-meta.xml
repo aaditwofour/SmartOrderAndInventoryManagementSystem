@@ -15,6 +15,14 @@
         <field>Customer__c</field>
       </layoutItems>
       <layoutItems>
+        <behavior>Readonly</behavior>
+        <field>Partner__c</field>
+      </layoutItems>
+      <layoutItems>
+        <behavior>Readonly</behavior>
+        <field>Partner_Sellers__c</field>
+      </layoutItems>
+      <layoutItems>
         <behavior>Edit</behavior>
         <field>Order_Date__c</field>
       </layoutItems>
@@ -94,6 +102,7 @@
   <relatedLists>
     <fields>NAME</fields>
     <fields>Product__c</fields>
+    <fields>Partner__c</fields>
     <fields>Quantity__c</fields>
     <fields>Unit_Price__c</fields>
     <fields>Line_Total__c</fields>

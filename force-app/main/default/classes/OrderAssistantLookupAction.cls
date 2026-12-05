@@ -69,7 +69,7 @@ public with sharing class OrderAssistantLookupAction {
             matchingTerms.add('Name LIKE :' + bindName);
             matchingTerms.add('Product_Code__c LIKE :' + bindName);
         }
-        String queryString = 'SELECT Name, Product_Code__c, Unit_Price__c, Available_Quantity__c, Reorder_Level__c, Description__c '
+        String queryString = 'SELECT Id, Name, Product_Code__c, Unit_Price__c, Available_Quantity__c, Reorder_Level__c, Description__c '
             + 'FROM Product__c WHERE Active__c = true AND (' + String.join(matchingTerms, ' OR ') + ') '
             + 'ORDER BY Name LIMIT 10';
         List<Product__c> products = (List<Product__c>) Database.queryWithBinds(
@@ -77,13 +77,37 @@ public with sharing class OrderAssistantLookupAction {
         );
         if (products.isEmpty()) return 'No active products matched that search.';
 
+        Set<Id> productIds = new Map<Id, Product__c>(products).keySet();
+        Map<Id, List<Partner_Product__c>> offersByProduct = new Map<Id, List<Partner_Product__c>>();
+        for (Partner_Product__c offer : [
+            SELECT Product__c, Partner__r.Name, Selling_Price__c, Available_Stock__c, Partner_SKU__c
+            FROM Partner_Product__c
+            WHERE Product__c IN :productIds AND Is_Active__c = true AND Available_Stock__c > 0
+                AND Selling_Price__c > 0 AND Partner__r.Active__c = true
+            WITH USER_MODE
+            ORDER BY Selling_Price__c, Partner__r.Name
+        ]) {
+            if (!offersByProduct.containsKey(offer.Product__c)) offersByProduct.put(offer.Product__c, new List<Partner_Product__c>());
+            offersByProduct.get(offer.Product__c).add(offer);
+        }
+
         List<String> summaries = new List<String>();
         for (Product__c product : products) {
             String descText = String.isNotBlank(product.Description__c) ? ' Description: ' + product.Description__c + '.' : '';
-            summaries.add(product.Name + ' (' + product.Product_Code__c + '): Price: '
+            String summary = product.Name + ' (' + product.Product_Code__c + '): Global inventory price: '
                 + String.valueOf(product.Unit_Price__c) + '; '
                 + String.valueOf(product.Available_Quantity__c) + ' available; reorder at '
-                + String.valueOf(product.Reorder_Level__c) + '.' + descText);
+                + String.valueOf(product.Reorder_Level__c) + '.' + descText;
+            List<Partner_Product__c> offers = offersByProduct.get(product.Id);
+            if (offers != null) {
+                for (Partner_Product__c offer : offers) {
+                    summary += ' Partner offer from ' + offer.Partner__r.Name + ': '
+                        + String.valueOf(offer.Selling_Price__c) + ', '
+                        + String.valueOf(offer.Available_Stock__c) + ' available'
+                        + (String.isBlank(offer.Partner_SKU__c) ? '' : ', SKU ' + offer.Partner_SKU__c) + '.';
+                }
+            }
+            summaries.add(summary);
         }
         return String.join(summaries, '\n');
     }

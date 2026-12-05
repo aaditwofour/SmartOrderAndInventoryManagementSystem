@@ -2,7 +2,7 @@
 private class AgentforceProductLookupActionTest {
     @TestSetup
     static void createProducts() {
-        insert new Product__c(
+        Product__c product = new Product__c(
             Name = 'Agentforce Test Keyboard',
             Product_Code__c = 'AF-KEY-001',
             Unit_Price__c = 1250,
@@ -10,6 +10,13 @@ private class AgentforceProductLookupActionTest {
             Reorder_Level__c = 2,
             Active__c = true,
             Description__c = 'Mechanical keyboard for lookup testing'
+        );
+        insert product;
+        Partner__c partner = new Partner__c(Name='Agentforce Test Seller', Active__c=true);
+        insert partner;
+        insert new Partner_Product__c(
+            Partner__c=partner.Id, Product__c=product.Id, Selling_Price__c=1199,
+            Available_Stock__c=3, Reorder_Level__c=1, Partner_SKU__c='SELLER-KEY-1', Is_Active__c=true
         );
     }
 
@@ -31,6 +38,8 @@ private class AgentforceProductLookupActionTest {
         Assert.isTrue(responses[0].resultText.contains('1250'));
         Assert.isTrue(responses[0].resultText.contains('8 available'));
         Assert.isTrue(responses[0].resultText.contains('Mechanical keyboard'));
+        Assert.isTrue(responses[0].resultText.contains('Seller Agentforce Test Seller: 1199'));
+        Assert.isTrue(responses[0].resultText.contains('3 available, SKU SELLER-KEY-1'));
     }
 
     @IsTest

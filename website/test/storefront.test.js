@@ -92,6 +92,13 @@ function createMockSalesforceState() {
             const discountPartner = partners.find(p => p.Discount_Code__c === body.discountCode);
             let total = 0;
             for (const item of body.items) {
+                if (!item.partnerProductId) {
+                    const product = products.find(row => row.Id === item.productId && row.Active__c === true);
+                    if (!product || Number(product.Available_Quantity__c || 0) < item.quantity) return jsonResponse({ error: 'store inventory unavailable' }, 409);
+                    product.Available_Quantity__c -= item.quantity;
+                    total += product.Unit_Price__c * item.quantity;
+                    continue;
+                }
                 const offer = partnerOffers.find(row => row.Id === item.partnerProductId && row.Product__c === item.productId);
                 if (!offer || offer.Available_Stock__c < item.quantity) return jsonResponse({ error: 'offer unavailable' }, 409);
                 offer.Available_Stock__c -= item.quantity;
@@ -238,6 +245,26 @@ function createMockSalesforceState() {
                 });
             }
             return jsonResponse({ id: partner.Id, success: true });
+        }
+
+        if (parsed.pathname.endsWith('/sobjects/Partner_Product__c/') && method === 'POST') {
+            const partner = partners.find(row => row.Id === body.Partner__c);
+            const product = products.find(row => row.Id === body.Product__c);
+            const offer = {
+                Id: `a0900000000000${partnerOffers.length + 1}AAA`,
+                Name: `PPO-${String(partnerOffers.length + 1).padStart(5, '0')}`,
+                Partner__r: { Name: partner?.Name, Active__c: partner?.Active__c },
+                Product__r: { Name: product?.Name },
+                ...body
+            };
+            partnerOffers.push(offer);
+            return jsonResponse({ id: offer.Id, success: true });
+        }
+        if (parsed.pathname.includes('/sobjects/Partner_Product__c/') && method === 'PATCH') {
+            const id = parsed.pathname.split('/').pop();
+            const offer = partnerOffers.find(row => row.Id === id);
+            if (offer) Object.assign(offer, body);
+            return jsonResponse(null, 204);
         }
 
         if (parsed.pathname.includes('/sobjects/Contact/') && method === 'PATCH') {
@@ -480,6 +507,49 @@ test('preview mode serves seed catalog when Salesforce is disconnected', async (
         const catalog = await prodRes.json();
         assert.equal(catalog.source, 'demo');
         assert.ok(catalog.products.length > 0);
+    } finally {
+        await ctx.close();
+    }
+});
+
+test('global inventory products can be added to checkout and submitted without a partner offer', async () => {
+    const sf = createMockSalesforceState();
+    const globalProduct = {
+        Id: 'a01000000000003AAA', Name: 'Store stock item', Product_Code__c: 'STORE-001', Unit_Price__c: 275,
+        Available_Quantity__c: 4, Reorder_Level__c: 1, Active__c: true, Partner__c: null
+    };
+    sf.products.push(globalProduct);
+    const ctx = await startTestApp({ fetchImpl: sf.fetchImpl });
+    try {
+        const checkout = await ctx.request('/api/orders', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                clientRequestId: 'global-order-req-123456',
+                customer: { name: 'Taylor Buyer', email: 'taylor@example.com' },
+                items: [{ productId: globalProduct.Id, partnerProductId: '', quantity: 2 }]
+            })
+        });
+        assert.equal(checkout.status, 201);
+        const order = await checkout.json();
+        assert.equal(order.inventorySource, 'Global Product Inventory');
+        assert.equal(order.total, 550);
+        assert.equal(globalProduct.Available_Quantity__c, 2);
+
+        const mixed = await ctx.request('/api/orders', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                clientRequestId: 'global-mixed-order-123456',
+                customer: { name: 'Taylor Buyer', email: 'taylor@example.com' },
+                items: [
+                    { productId: globalProduct.Id, partnerProductId: '', quantity: 1 },
+                    { productId: sf.products[0].Id, partnerProductId: sf.partnerOffers[0].Id, quantity: 1 }
+                ]
+            })
+        });
+        assert.equal(mixed.status, 400);
+        assert.match((await mixed.json()).error, /checked out separately/i);
     } finally {
         await ctx.close();
     }
@@ -755,6 +825,22 @@ test('store admin reads Salesforce workspaces and creates unique partner discoun
         assert.equal(approvedValidation.status, 200);
         assert.equal((await approvedValidation.json()).requiresApproval, false);
         assert.equal(sf.approvalDecisions.length, 1);
+
+        const savedOffer = await ctx.request('/api/admin/partner-products', {
+            method: 'POST', headers: { ...headers, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ partnerId: createdPartner.id, productId: sf.products[0].Id, sellingPrice: 2200, availableStock: 6, reorderLevel: 2, partnerSku: 'DEMO-001', active: true })
+        });
+        assert.equal(savedOffer.status, 201);
+        assert.equal(sf.partnerOffers.at(-1).Reorder_Level__c, 2);
+
+        const inactivePartner = sf.partners[0];
+        inactivePartner.Active__c = false;
+        const inactiveOffer = await ctx.request('/api/admin/partner-products', {
+            method: 'POST', headers: { ...headers, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ partnerId: inactivePartner.Id, productId: sf.products[0].Id, sellingPrice: 20, availableStock: 1, active: true })
+        });
+        assert.equal(inactiveOffer.status, 409);
+        inactivePartner.Active__c = true;
 
         const duplicate = await ctx.request('/api/admin/partners', {
             method: 'POST', headers: { ...headers, 'Content-Type': 'application/json' },
